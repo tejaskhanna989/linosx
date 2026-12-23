@@ -853,6 +853,7 @@ class Startup:
                 "peak_touched_pages": self.abi.avm.peak,
                 "page_faults": self.abi.avm.faults,
                 "retained_image_maps": getattr(self.abi.ports, "retained", []),
+                "mach_vm_map_log": getattr(self.abi.ports, "map_log", []),
             },
             "guest_output": self.abi.output,
         }

@@ -149,6 +149,16 @@ class Ports:
         return 0
 
     def api_mach_vm_map(self, task, address, size, mask, flags, name):
+        result = self._mach_vm_map(task, address, size, mask, flags, name)
+        log = getattr(self, "map_log", None)
+        if log is None:
+            log = self.map_log = []
+        if len(log) < 16:
+            log.append({"address": hex(address), "size": size, "mask": hex(mask),
+                        "flags": hex(flags), "name": name, "result": result})
+        return result
+
+    def _mach_vm_map(self, task, address, size, mask, flags, name):
         from anonvm import PAGE, corridor
         from native import NativeError
         c = self.k.c
