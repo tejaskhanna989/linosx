@@ -133,7 +133,7 @@ BASES = {
 }
 
 
-@dataclass(unsafe_hash=True)
+@dataclass(eq=False)
 class Class:
     name: str
     addr: int
@@ -797,12 +797,6 @@ class Cocoa:
             return self.classes[self.obj[p]["class"]]
         if self.blocks.recognize(p):
             return self.classes[self.blocks.md]
-        iv = getattr(self, "intobjs", None)
-        if iv and p in iv:
-            self.obj.setdefault(p, {"class": "NSNumber", "value": iv[p]})
-            cl = self.classes.get(self.names.get("NSNumber"))
-            if cl:
-                return cl
         miss = getattr(self.g, "missing", None)
         pair = miss.by_addr.get(p & -0x10000) if miss else None
         raise Unsupported(
