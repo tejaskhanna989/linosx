@@ -2075,6 +2075,10 @@ class ABI:
 
     cxx___Znam = cxx___Znwm
 
+    # C++20 sized new/delete with a type descriptor share the bounded heap path.
+    cxx___ZnwmSt19__type_descriptor_t = cxx___Znwm
+    cxx___ZnamSt19__type_descriptor_t = cxx___Znwm
+
     def cxx___ZnwmRKSt9nothrow_t(self, n, *_):
         return self.sys__malloc(n)
 
@@ -2086,6 +2090,8 @@ class ABI:
     cxx___ZdaPv = cxx___ZdlPv
     cxx___ZdlPvm = cxx___ZdlPv
     cxx___ZdaPvm = cxx___ZdlPv
+    cxx___ZdlPvmSt19__type_descriptor_t = cxx___ZdlPv
+    cxx___ZdaPvmSt19__type_descriptor_t = cxx___ZdlPv
 
     def sys__localtime(self, stamp, *_):
         # The virtual time zone is UTC. LP64 Darwin tm has two trailing longs.
