@@ -1327,7 +1327,9 @@ class ABI:
         from dyld_mode import closure
 
         n = "_" + self.c.string(p, 1024)
-        if handle == MASK - 1:
+        if handle == MASK - 4:  # RTLD_MAIN_ONLY
+            targets = (self.g.main,)
+        elif handle == MASK - 1:
             targets = [m for m in self.g.mods.values() if m in self.g.global_images]
             targets += list(
                 dict.fromkeys(
