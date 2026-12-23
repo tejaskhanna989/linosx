@@ -983,6 +983,8 @@ class Cocoa:
         self.g.trace.selector(s)
         sel = self.sel(s, sel)
         c.w(DX if stret else SI, sel)
+        if s == "_apiObject" and not supermode and not stret and not fpret and p in self.obj:
+            return p
         start = None
         if supermode:
             p, base = struct.unpack("<QQ", c.rd(p, 16))
