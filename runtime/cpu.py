@@ -55,6 +55,9 @@ class CPU:
     def native_step(self):
         pc = self.u.step()
         self.blocks += 1  # count native dispatch returns, NOT basic blocks
+        hooks = getattr(self, "hooks", None)
+        if hooks is not None and hooks.transfer(pc):
+            return None  # guarded NULL call handled; keep executing
         return self.calls.get(pc, "<unknown guest breakpoint>")
 
     def map(self, a, n, p):

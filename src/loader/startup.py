@@ -75,6 +75,7 @@ class Startup:
         from null_hooks import Hooks
 
         self.hooks = Hooks(self)
+        self.c.hooks = self.hooks
         self.abi = ABI(self)
         from traps import Traps
 
