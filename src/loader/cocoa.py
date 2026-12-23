@@ -301,7 +301,8 @@ class Cocoa:
             r.name not in self.names
             and r.addr not in self.classes
             and r.meta not in self.metas,
-            "Duplicate Objective-C class",
+            f"Duplicate Objective-C class {r.name} at {hex(r.addr)}"
+            f" (known {hex(self.names.get(r.name, 0))})",
         )
         # Static class tables in large engines (WebKit plus Safari) exceed the
         # historical 8192. This is an address-space-bound registration table,
