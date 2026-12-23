@@ -300,10 +300,13 @@ class Cocoa:
         need(
             r.name not in self.names
             and r.addr not in self.classes
-            and r.meta not in self.metas
-            and len(self.names) < 8192,
-            "Duplicate or excessive Objective-C class",
+            and r.meta not in self.metas,
+            "Duplicate Objective-C class",
         )
+        # Static class tables in large engines (WebKit plus Safari) exceed the
+        # historical 8192. This is an address-space-bound registration table,
+        # not a per-run object allocation.
+        need(len(self.names) < 65536, "Objective-C class table full")
         self.names[r.name] = r.addr
         self.classes[r.addr] = r
         self.metas[r.meta] = r
