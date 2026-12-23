@@ -814,6 +814,7 @@ class Startup:
                     "entry": hex(t.pc),
                     "state": t.state,
                     "dispatches": t.visits,
+                    "thread_pointer": hex(t.tp),
                 }
                 for t in self.abi.threads.ts.values()
             ],

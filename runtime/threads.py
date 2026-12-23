@@ -11,6 +11,12 @@ class Park(Exception):
     pass
 
 
+# Bounded per-thread TLS block: Darwin keeps the thread pointer in GS, so this
+# block is what Phase 4 will install as the GS base. Static TLS layout lives
+# here in Phase 3; nothing is installed yet.
+TLS = 0x10000
+
+
 @dataclass
 class Thread:
     id: int
@@ -24,6 +30,7 @@ class Thread:
     retval: int = 0
     slots: int = 0
     tls: dict = field(default_factory=dict)
+    tp: int = 0
     err: int = 0
     pool: list = field(default_factory=list)
     wake: object = None
@@ -42,6 +49,8 @@ class Threads:
                 1, k.th, STACK, SS, state="running", slots=c.alloc(8192), err=k.err
             )
         }
+        self.ts[k.th].tp = c.alloc(TLS)
+        c.wr(self.ts[k.th].tp, bytes(TLS))
         self.next = 2
         self.running = self.ts[k.th]
         c.u.mem_write(
@@ -181,9 +190,11 @@ class Threads:
             arg=arg,
             err=c.alloc(8),
             slots=c.alloc(8192),
+            tp=c.alloc(TLS),
             detached=a.get("detached", False),
             sigmask=self.running.sigmask,
         )
+        c.wr(t.tp, bytes(TLS))
         c.pq(out, h)
         # Start at a cooperative scheduling point, not nested inside create:
         # the creator may still hold a guest user-space lock.
