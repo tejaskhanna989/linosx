@@ -197,12 +197,13 @@ class Anonymous:
 
     def map(self, h, n, prot, fl, fd, off):
         fl &= 0xFFFFFFFF
+        fd &= 0xFFFFFFFF
         # MAP_JIT is an allocation attribute here, NOT permission to execute.
         # Explicit RX/RWX and later execute promotions are refused.
+        anon = fl & 0x1002 == 0x1002
         check(
             not fl & ~0x1852
-            and fl & 0x1002 == 0x1002
-            and fd & 0xFFFFFFFF == 0xFFFFFFFF
+            and anon
             and not off
             and n > 0,
             errno.EINVAL,
