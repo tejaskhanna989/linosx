@@ -462,7 +462,7 @@ class Startup:
         if s.startswith("_OBJC_CLASS_$_") and v in self.objc.classes and not a & 7:
             for (seg, sec), (base, n, _) in m.sections.items():
                 if (
-                    seg in ("__DATA", "__DATA_CONST")
+                    seg in ("__DATA", "__DATA_CONST", "__DATA_DIRTY")
                     and sec in ("__const", "__data", "__const_coal")
                     and base <= a <= base + n - 8
                 ):

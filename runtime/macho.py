@@ -175,9 +175,9 @@ class Module:
                     self.seg.append((0, vm, 0, 0, 0, sn))
                     continue
                 need(
-                    sn in ("__TEXT", "__DATA_CONST", "__DATA", "__LINKEDIT")
+                    sn in ("__TEXT", "__DATA_CONST", "__DATA", "__DATA_DIRTY", "__LINKEDIT")
                     and prot
-                    == {"__TEXT": 5, "__DATA_CONST": 3, "__DATA": 3, "__LINKEDIT": 1}[
+                    == {"__TEXT": 5, "__DATA_CONST": 3, "__DATA": 3, "__DATA_DIRTY": 3, "__LINKEDIT": 1}[
                         sn
                     ]
                     and not va % 4096

@@ -30,7 +30,7 @@ class GlobalBlocks:
         if not m:
             return False
         within = lambda a, n: any(
-            seg in ("__DATA", "__DATA_CONST", "__TEXT")
+            seg in ("__DATA", "__DATA_CONST", "__DATA_DIRTY", "__TEXT")
             and sec in ("__const", "__data", "__const_coal")
             and b <= a <= a + n <= b + s
             for (seg, sec), (b, s, _) in m.sections.items()
