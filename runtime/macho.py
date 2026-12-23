@@ -425,7 +425,7 @@ class Module:
                 if d.reexport:
                     mod = self.depmap.get(d.name)
                     need(
-                        isinstance(mod, Module), "Non-bundle re-export not implemented"
+                        isinstance(mod, Module), "Non-bundle re-export not implemented: " + d.name + " for " + name
                     )
                     result = mod.export(name)
                     if result:
