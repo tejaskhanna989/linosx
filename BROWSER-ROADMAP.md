@@ -145,6 +145,7 @@ general loader fix; none of these is a Safari pass.
 | `Too many external imports` | bounded deferred-import table raised 4096 to 8192 |
 | `_SafariMain` returned 0 without a window | honor `LC_DYLD_ENVIRONMENT` framework/library paths inside the bundle |
 | macOS-compatibility alert instead of a window | `LINOSX_GUEST_VERSION` declared-version override (26.4 for this probe only) |
+| `Invalid C string pointer 0x0` in `_strtoul` | pending: `+[NSBundle bundleWithIdentifier:]`, `-[NSProcessInfo arguments]` and `_os_signpost_enabled` are not modeled |
 
 The version override is a declaration, not support: LinOSX still implements a
 10.15-era ABI, and the report records the app's own `LSMinimumSystemVersion`.
