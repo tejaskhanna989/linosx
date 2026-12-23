@@ -2282,6 +2282,21 @@ class ABI:
             self.c.wr(p, secrets.token_bytes(n))
         return 0
 
+    def sys__dispatch_source_create(self, *_a):
+        o = self.g.objc
+        return o.create(o.classes[o.names["NSObject"]], dispatch_source=True)
+
+    def sys__dispatch_source_set_event_handler(self, source, handler=None, *_):
+        if source and source in self.g.objc.obj:
+            self.g.objc.obj[source]["handler"] = handler
+        return 0
+
+    def sys__dispatch_resume(self, *_a):
+        return 0
+
+    def sys__dispatch_activate(self, *_a):
+        return 0
+
     def sys__dispatch_semaphore_create(self, n, *_):
         if n >> 63:
             return 0
