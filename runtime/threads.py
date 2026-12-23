@@ -51,6 +51,7 @@ class Threads:
         }
         self.ts[k.th].tp = c.alloc(TLS)
         c.wr(self.ts[k.th].tp, bytes(TLS))
+        c.u.gs = self.ts[k.th].tp
         self.next = 2
         self.running = self.ts[k.th]
         c.u.mem_write(
@@ -83,6 +84,7 @@ class Threads:
         k.err = t.err
         k.g.objc.pool = t.pool
         self.running = t
+        c.u.gs = t.tp
         t.visits += 1
         try:
             if t.ctx:
@@ -126,6 +128,7 @@ class Threads:
             c.u.mem_write(CTRL, struct.pack("<QI", me.slots, me.id * 256 + 3))
             k.err = me.err
             self.running = me
+            c.u.gs = me.tp
             self.depth -= 1
             c.u.context_restore(old)
             if t.state == "returned":

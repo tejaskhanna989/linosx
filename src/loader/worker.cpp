@@ -23,6 +23,7 @@
 #include <sys/ucontext.h>
 #include <unistd.h>
 #include <vector>
+#include <asm/prctl.h>
 namespace {
 using U = uint64_t;
 struct Region {
@@ -33,13 +34,14 @@ struct State {
   U regs[18];
   unsigned char fx[416];
   vec::Extra vectors;
+  U gs;
 };
 struct Reply {
   U signal, address, detail;
   State state;
 };
-static_assert(sizeof(Region) == 40 && sizeof(State) == 2424 &&
-              sizeof(Reply) == 2448);
+static_assert(sizeof(Region) == 40 && sizeof(State) == 2432 &&
+              sizeof(Reply) == 2456);
 constexpr int ids[] = {REG_RAX, REG_RBX, REG_RCX, REG_RDX, REG_RSI, REG_RDI,
                        REG_RBP, REG_RSP, REG_R8,  REG_R9,  REG_R10, REG_R11,
                        REG_R12, REG_R13, REG_R14, REG_R15, REG_RIP, REG_EFL};
@@ -86,24 +88,35 @@ void trap(int sig, siginfo_t *info, void *frame) {
   memcpy(fp, in.fx, sizeof(in.fx));
   if (!v.restore(layout, in.vectors))
     _exit(73);
+  // Darwin keeps the thread pointer in GS. glibc uses FS on x86-64, so the
+  // worker's own C++ and the signal frame never depend on GS.
+  syscall(SYS_arch_prctl, ARCH_SET_GS, in.gs);
 }
 bool filter() {
 #define LOAD(x) BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, x))
 #define EQ(x, t, f) BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, uint32_t(x), t, f)
 #define RET(x) BPF_STMT(BPF_RET | BPF_K, x)
-  sock_filter ins[] = {LOAD(arch),
-                       EQ(AUDIT_ARCH_X86_64, 1, 0),
-                       RET(SECCOMP_RET_KILL_PROCESS),
-                       LOAD(nr),
-                       EQ(SYS_rt_sigreturn, 6, 0),
-                       EQ(SYS_exit_group, 5, 0),
-                       EQ(SYS_exit, 4, 0),
-                       EQ(SYS_read, 1, 0),
-                       EQ(SYS_write, 0, 3),
-                       LOAD(args[0]),
-                       EQ(3, 0, 1),
-                       RET(SECCOMP_RET_ALLOW),
-                       RET(SECCOMP_RET_TRAP)};
+  sock_filter ins[] = {
+      LOAD(arch),
+      EQ(AUDIT_ARCH_X86_64, 1, 0),
+      RET(SECCOMP_RET_KILL_PROCESS),
+      LOAD(nr),
+      EQ(SYS_rt_sigreturn, 11, 0),
+      EQ(SYS_exit_group, 10, 0),
+      EQ(SYS_exit, 9, 0),
+      EQ(SYS_read, 2, 0),
+      EQ(SYS_write, 1, 0),
+      EQ(SYS_arch_prctl, 3, 5),
+      // read/write: only the guest control descriptor.
+      LOAD(args[0]),
+      EQ(3, 4, 0),
+      RET(SECCOMP_RET_TRAP),
+      // arch_prctl: only ARCH_SET_GS, which cannot disturb the worker's FS TLS.
+      LOAD(args[0]),
+      EQ(ARCH_SET_GS, 1, 0),
+      RET(SECCOMP_RET_TRAP),
+      RET(SECCOMP_RET_ALLOW),
+  };
   sock_fprog p{static_cast<unsigned short>(std::size(ins)), ins};
   return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 &&
          prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &p) == 0;

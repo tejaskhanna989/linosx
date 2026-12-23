@@ -18,8 +18,8 @@ class NativeError(ValueError):
 # Linux-only loader protocol: 416 legacy FP/XMM bytes, 8 byte vector
 # presence mask, YMMH, K0..7, ZMM0..15 high halves, ZMM16..31.
 FP_BYTES = 416 + 8 + 1856
-RUN = struct.Struct(f"<18Q{FP_BYTES}s")
-WIRE = struct.Struct(f"<3Q18Q{FP_BYTES}s")
+RUN = struct.Struct(f"<18Q{FP_BYTES}sQ")
+WIRE = struct.Struct(f"<3Q18Q{FP_BYTES}sQ")
 M = struct.Struct("<5Q")
 live = weakref.WeakSet()
 
@@ -35,6 +35,7 @@ class Space:
         self.reg = [0] * 18
         self.reg[17] = 0x202
         self.fx = bytearray(FP_BYTES)
+        self.gs = 0
         self.vector_restarts = 0
         self.vector_samples = []
         struct.pack_into("<H", self.fx, 0, 0x37F)
@@ -260,7 +261,7 @@ class Space:
                             {"pc": hex(self.reg[IP]), "live": hex(live)}
                         )
             try:
-                self.sock.sendall(RUN.pack(*self.reg, bytes(self.fx)))
+                self.sock.sendall(RUN.pack(*self.reg, bytes(self.fx), self.gs))
                 b = self.sock.recv(WIRE.size + 1)
             except TimeoutError:
                 self.drop()
@@ -268,8 +269,9 @@ class Space:
             if len(b) != WIRE.size:
                 raise NativeError("Native worker exited without a return frame")
             sig, at, err, *vals = WIRE.unpack(b)
-            self.reg = vals[:-1]
-            self.fx = bytearray(vals[-1])
+            self.reg = vals[:18]
+            self.fx = bytearray(vals[18])
+            self.gs = vals[19]
             self.trips += 1
             if sig == signal.SIGTRAP:
                 self.reg[IP] -= 1
