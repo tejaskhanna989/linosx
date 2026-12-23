@@ -444,8 +444,8 @@ class ABI:
             if count >= 5:
                 self.c.pq(info, 0)
                 self.c.pq(info + 8, 0)
-                self.c.p32(info + 16, 0)
-                self.c.p32(countp, 5)
+                self.p32(info + 16, 0)
+                self.p32(countp, 5)
                 return 0
         return 4  # KERN_INVALID_ARGUMENT / unsupported flavor
 
