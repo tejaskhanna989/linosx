@@ -35,7 +35,8 @@ class CFServices:
         for name, truth in [("True", True), ("False", False)]:
             cell = o.c.alloc(8)
             o.c.pq(cell, o.create(o.names["NSNumber"], value=truth, immortal=True))
-            k.globals[CF, "_kCFBoolean" + name] = cell
+            for prefix in ("_", "__", "___"):
+                k.globals[CF, prefix + "kCFBoolean" + name] = cell
 
         def unavailable_session(
             allocator, w, h, codec, spec, attrs, compressed, cb, ref, out
