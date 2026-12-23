@@ -230,6 +230,7 @@ class Cocoa:
             self.handlers["NSNumber", False, _sel] = lambda p, _s=_sel: int(bool(self.obj[p].get("value", 0)))
         for _sel in ("floatValue","doubleValue"):
             self.handlers["NSNumber", False, _sel] = lambda p, _s=_sel: float(self.obj[p].get("value", 0))
+        self.handlers["NSObject", False, "_apiObject"] = lambda p, *_: p
         self.handlers["NSError", False, "code"] = lambda p, *_: self.obj[p]["code"]
         self.handlers["NSError", False, "domain"] = lambda p, *_: self.string(
             self.obj[p]["domain"]
