@@ -1193,6 +1193,16 @@ class Cocoa:
             else self.classof(p).addr if p else 0
         )
 
+    def o__objc_opt_class(self, p, *_):
+        # Fast-path identity query: a class object answers itself.
+        return self.o__object_getClass(p) if p not in self.classes and p not in self.metas else p
+
+    def o__objc_opt_isKindOfClass(self, p, cl, *_):
+        if not p or not cl:
+            return 0
+        r = self.classes.get(p) or self.metas.get(p) or self.classof(p)
+        return int(any(t.addr == cl for t in self.chain(r)))
+
     def o__class_getName(self, p, *_):
         return self.c.q((self.c.q(p + 32) & ~7) + 24) if p else self.c.txt("nil")
 
