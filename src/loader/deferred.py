@@ -7,7 +7,10 @@ import fcntl, json, os, stat
 from pathlib import Path
 from macho import need
 
-BASE, STRIDE, MAX = 0x38000000000, 65536, 4096
+# One reserved stride per unique (install name, symbol) pair. Safari
+# Technology Preview needs more than the historical 4096 during startup;
+# 8192 reserves 512 MiB of virtual space, with pages installed only on use.
+BASE, STRIDE, MAX = 0x38000000000, 65536, 8192
 
 
 def record(lib, sym):
