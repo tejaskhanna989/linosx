@@ -41,6 +41,7 @@ class ImagePages:
         self.spans = []
         self.mapped = set()
         self.guards = {}
+        self.written = set()
         self.resident = 0
         self.reserved = 0
         self.faults = 0
@@ -89,6 +90,7 @@ class ImagePages:
                             self.c.u.mem_write(p, m.b[off + delta : off + delta + flen])
                         for pc in self.guards.pop(p, ()):
                             self.c.u.mem_write(pc, b"\xcc")
+                            self.written.add(pc)
                         self.mapped.add(p)
                         self.resident += count
                     p += self.chunk

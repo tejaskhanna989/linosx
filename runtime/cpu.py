@@ -75,6 +75,13 @@ class CPU:
                 + hex(pc - prev if prev else 0)
                 + " pid="
                 + str(os.getpid())
+                + " pg="
+                + str(
+                    1
+                    if getattr(hooks.g, "pages", None) is not None
+                    and pc in hooks.g.pages.written
+                    else 0
+                )
                 + (" near=" + ",".join(near) if near else ""),
             )
         return self.calls.get(pc, "<unknown guest breakpoint>")
