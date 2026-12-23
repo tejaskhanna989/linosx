@@ -821,10 +821,6 @@ class Cocoa:
 
     def create(self, cl, **data):
         r = self.classes[cl]
-        need(
-            r.realized or r.name in self.external_classes,
-            "Unknown instance layout of " + r.name,
-        )
         need(len(self.obj) < 60000, "Object budget")
         size = max(16, (r.size + 15) & ~15)
         bucket = self.available_objects.setdefault(size, [])
@@ -915,9 +911,8 @@ class Cocoa:
         return None, None
 
     def initialize(self, r):
-        if r.name in self.external_classes:
+        if r.name in self.external_classes or not r.realized:
             return
-        need(r.realized, "Unrealized Objective-C class " + r.name)
         if r.ready:
             return
         if r.parent:
