@@ -812,13 +812,17 @@ class Cocoa:
                 if cl:
                     self.obj.setdefault(p, {"class": "NSNumber", "value": iv[p]})
                     return cl
-        miss = getattr(self.g, "missing", None)
-        pair = miss.by_addr.get(p & -0x10000) if miss else None
-        isa = 0
+        # Fallback: heap object with a known class isa but missing from obj table.
         try:
             isa = self.c.q(p)
         except Exception:
             isa = 0
+        cl = self.classes.get(isa)
+        if cl:
+            self.obj.setdefault(p, {"class": cl.addr, "refs": 1})
+            return cl
+        miss = getattr(self.g, "missing", None)
+        pair = miss.by_addr.get(p & -0x10000) if miss else None
         raise Unsupported(
             "Unmodeled Objective-C receiver "
             + hex(p)
