@@ -52,6 +52,7 @@ jobs:
             cmake --install /tmp/linosx-build --prefix /tmp/linosx-install >> "$LOGDIR/build.txt" 2>&1 || exit 1
             find /tmp/linosx-install -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/install.sha256"
             ctest --test-dir /tmp/linosx-build --output-on-failure > "$LOGDIR/ctest.txt" 2>&1
+            cp /tmp/linosx-build/Testing/Temporary/LastTest.log "$LOGDIR/LastTest.log" 2>/dev/null || :
           '
       - name: Upload logs even on failure
         if: always()
