@@ -258,7 +258,7 @@ class Startup:
     def environment_candidate(self, n, fw, lib):
         # dyld searches DYLD_FRAMEWORK_PATH before a framework's install path
         # and DYLD_LIBRARY_PATH before a dylib's. Return an existing member only.
-        i = n.find(".framework/")
+        i = n.rfind(".framework/")
         if i >= 0:
             name = n[:i].rsplit("/", 1)[-1] + ".framework"
             tail = n[i + len(".framework"):]
