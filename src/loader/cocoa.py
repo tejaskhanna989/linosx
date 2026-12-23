@@ -191,6 +191,7 @@ class Cocoa:
         self.stat = {}
         self.load_order = {}
         self.duplicates = []
+        self.pending_cats = []
         for name, parent in BASES.items():
             self.define(name, parent)
         from swift_objc import SwiftObjC
@@ -429,6 +430,36 @@ class Cocoa:
     def proto(self, p):
         return self.protocol_names.get(p)
 
+    def attach_category(self, m, name, r, im, cm):
+        i = self.methods(m, im)
+        k = self.methods(m, cm)
+        r.instance.update(i)
+        r.static.update(k)
+        self.cats.append(
+            {
+                "module": m.path,
+                "name": name,
+                "target": r.name,
+                "methods": len(i) + len(k),
+            }
+        )
+        return len(i) + len(k)
+
+    def retry_categories(self, final=False):
+        keep = []
+        for m, name, cl, im, cm in self.pending_cats:
+            r = self.classes.get(cl)
+            if r is None:
+                if final:
+                    self.skipped("unresolved category target", name)
+                else:
+                    keep.append((m, name, cl, im, cm))
+                continue
+            n = self.attach_category(m, name, r, im, cm)
+            if m.path in self.stat:
+                self.stat[m.path]["guest_methods"] += n
+        self.pending_cats = keep
+
     def attach(self, group):
         c = self.c
         for m in group:
@@ -571,20 +602,13 @@ class Cocoa:
                 if not cl or cl in self.unavailable:
                     self.skipped("category", name)
                     continue
-                need(r is not None, "Category on unmodeled external class: " + name)
-                i = self.methods(m, im)
-                k = self.methods(m, cm)
-                r.instance.update(i)
-                r.static.update(k)
-                self.cats.append(
-                    {
-                        "module": m.path,
-                        "name": name,
-                        "target": r.name,
-                        "methods": len(i) + len(k),
-                    }
-                )
-                nmethods += len(i) + len(k)
+                if r is None:
+                    # The target class may belong to an image loaded in a later
+                    # dependency group; Darwin attaches categories only once
+                    # every image is present. Retry after each group.
+                    self.pending_cats.append((m, name, cl, im, cm))
+                    continue
+                nmethods += self.attach_category(m, name, r, im, cm)
             for s in ("__objc_selrefs",):
                 a, n, _ = m.sec.get(s, (0, 0, 0))
                 ps = self.ptrlist(m, s)
@@ -647,6 +671,7 @@ class Cocoa:
         for r in fresh:
             if r.addr in self.unavailable:
                 self.names.pop(r.name, None)
+        self.retry_categories()
 
     def skipped(self, kind, name):
         if len(self.optional) < 256:
