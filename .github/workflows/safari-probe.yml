@@ -1,8 +1,10 @@
 name: Safari Technology Preview probe (observation only)
 on:
   workflow_dispatch:
+# Draft release assets require write access; the token is used only for the
+# download step and is not passed into the unprivileged guest run.
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
