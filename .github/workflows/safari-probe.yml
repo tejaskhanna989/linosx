@@ -56,6 +56,7 @@ jobs:
             export HOME=/tmp/linosx-stp-run/home XDG_RUNTIME_DIR=/tmp/linosx-stp-run/runtime LINOSX_BIN=/tmp/linosx-stp-install/bin LINOSX_OUT="$LOGDIR" DISPLAY=:95
             mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
             Xvfb :95 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
+            wm= broker=
             trap "kill $xv $wm $broker 2>/dev/null || :" EXIT
             for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
             openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
