@@ -101,18 +101,20 @@ class Ports:
     def map_anonymous(self, address, size, mask, flags):
         from anonvm import PAGE, corridor, VMError
         c = self.k.c
+        align = mask + 1 if mask else PAGE
         if (
             not 0 < size <= 256 << 20
-            or flags & ~(1 | 0x80 | 0x4000 | 0x10000)
-            or mask not in (0, PAGE - 1)
+            or align & (align - 1)
+            or align % PAGE
         ):
             return 4  # KERN_INVALID_ARGUMENT
         length = (size + PAGE - 1) & -PAGE
         c.check(address, 8, 2)
         hint = c.q(address)
-        if flags & 1:
+        if flags & 1:  # VM_FLAGS_ANYWHERE
             try:
-                result = self.k.avm.map(0, length, 3, 0x1002, 0xffffffff, 0)
+                result = self.k.avm.place(0, length, align)
+                result = self.k.avm.map(result, length, 3, 0x1012, 0xFFFFFFFF, 0)
             except VMError:
                 return 3
             c.pq(address, result)

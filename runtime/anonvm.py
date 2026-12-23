@@ -176,13 +176,16 @@ class Anonymous:
         self.publish(new, out)
         self.stats["unmaps" if p is None else "protects"] += 1
 
-    def place(self, h, n):
+    def place(self, h, n, align=PAGE):
         h &= -PAGE
+        align = max(PAGE, align)
+        if align & (align - 1):
+            raise VMError(errno.EINVAL, "Invalid guest alignment")
         occupied = sorted(self.c.regions)
-        if corridor(h, h + n) and all(h + n <= s or h >= t for s, t, _ in occupied):
+        if h and not (h & (align - 1)) and corridor(h, h + n) and all(h + n <= s or h >= t for s, t, _ in occupied):
             return h
         for start, end in ARENAS:
-            a = start
+            a = (start + align - 1) & -align
             for s, t, _ in occupied:
                 if t <= a:
                     continue
@@ -190,7 +193,7 @@ class Anonymous:
                     return a
                 if s >= end:
                     break
-                a = t
+                a = (max(a, t) + align - 1) & -align
             if a + n <= end:
                 return a
         raise VMError(errno.ENOMEM, "No contiguous guest address range")
