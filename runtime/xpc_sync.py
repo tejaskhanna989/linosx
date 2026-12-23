@@ -1,4 +1,4 @@
-"""Public, synchronous libxpc subset for bounded YunX service dictionaries.
+"""Public, synchronous libxpc subset for bounded LinOSX service dictionaries.
 Do not hand a guest a host descriptor or permit arbitrary peer addresses.
 Unsupported operations return an error object/code, never a trust assertion.
 """

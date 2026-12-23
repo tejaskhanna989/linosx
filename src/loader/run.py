@@ -22,7 +22,7 @@ def write_new(p, data):
 
 def main():
     cmd = argparse.ArgumentParser(
-        prog="yunx",
+        prog="linosx",
         description="Execute a supported Intel Mac app locally. No input opens a graphical file chooser. Unsupported operations stop.",
     )
     cmd.add_argument("--version", action="version", version="%(prog)s " + VERSION + " (" + RELEASE_CHANNEL + ")")
@@ -37,7 +37,7 @@ def main():
         i = argsv.index("--")
         argsv, guest = argsv[:i], argsv[i + 1 :]
     a = cmd.parse_args(argsv)
-    preferred = Path(os.environ["YUNX_PREFIX"]).parent / "scratch"
+    preferred = Path(os.environ["LINOSX_PREFIX"]).parent / "scratch"
     preferred.mkdir(mode=0o700, exist_ok=True)
     if (
         preferred.is_symlink()
@@ -53,7 +53,7 @@ def main():
         tk = Tk()
         tk.withdraw()
         choice = filedialog.askopenfilename(
-            title="YunX — open a Mac disk image", filetypes=[("Disk images", "*.dmg")]
+            title="LinOSX — open a Mac disk image", filetypes=[("Disk images", "*.dmg")]
         )
         tk.destroy()
         if not choice:
@@ -98,7 +98,7 @@ def main():
         r["header"] = json.loads(
             sp.check_output(
                 [
-                    str(Path(os.environ["YUNX_BINDIR"]) / "yunx-loader"),
+                    str(Path(os.environ["LINOSX_BINDIR"]) / "linosx-loader"),
                     "--inspect",
                     str(p / exe),
                 ],
@@ -110,7 +110,7 @@ def main():
             return 0
         # Seed one preference only for a fresh domain; never overwrite user changes.
         pref = (
-            Path(os.environ["YUNX_PREFIX"])
+            Path(os.environ["LINOSX_PREFIX"])
             / "Library/Preferences/com.apple.universalaccess.plist"
         )
         try:
@@ -200,12 +200,12 @@ def main():
             if g.abi.output:
                 print(g.abi.output, end="")
     except Exception as e:
-        r.update(getattr(e, "yunx_load_report", {}))
+        r.update(getattr(e, "linosx_load_report", {}))
         if g:
             r.update(g.report(str(e)))
         r["stopped"] = str(e) or type(e).__name__
         print(
-            "YunX:",
+            "LinOSX:",
             r["application"] if "application" in r else p.name,
             "stopped:",
             (r.get("memory_stop") or {}).get("symbol") or r["stopped"],
@@ -230,5 +230,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError) as e:
-        print("YunX:", e, file=sys.stderr)
+        print("LinOSX:", e, file=sys.stderr)
         sys.exit(69)

@@ -7,7 +7,7 @@ here = P(__file__).resolve().parent
 fw = "/System/Library/Frameworks/"
 links = {
     "/usr/lib/libSystem.B.dylib": "dyld_stub_binder _fork _pipe _close _waitpid _mach_port_allocate _mach_port_insert_right _mach_msg_send _mach_msg _getpid _getppid _read _write __exit",
-    "/usr/lib/libYunXProbe.dylib": "_yunx_unprovided_integer _yunx_never_called _yunx_missing_cell",
+    "/usr/lib/libLinOSXProbe.dylib": "_linosx_unprovided_integer _linosx_never_called _linosx_missing_cell",
     fw
     + "SystemConfiguration.framework/Versions/A/SystemConfiguration": "_SCNetworkReachabilityCreateWithAddress _SCNetworkReachabilityCreateWithName _SCNetworkReachabilityGetFlags _SCNetworkReachabilitySetCallback _SCNetworkReachabilityScheduleWithRunLoop _SCNetworkReachabilityUnscheduleFromRunLoop",
     fw
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as t:
             plistlib.dumps(
                 {
                     "CFBundleExecutable": "Bridge",
-                    "CFBundleIdentifier": "org.yunx.conformance.bridge",
+                    "CFBundleIdentifier": "org.linosx.conformance.bridge",
                     "CFBundlePackageType": "APPL",
                 },
                 fmt=plistlib.FMT_BINARY,
@@ -158,7 +158,7 @@ with tempfile.TemporaryDirectory() as tmp:
         plistlib.dumps(
             {
                 "CFBundleExecutable": "Paper",
-                "CFBundleIdentifier": "org.yunx.conformance.paper",
+                "CFBundleIdentifier": "org.linosx.conformance.paper",
                 "CFBundlePackageType": "APPL",
             },
             fmt=plistlib.FMT_BINARY,

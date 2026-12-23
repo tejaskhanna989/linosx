@@ -1,4 +1,4 @@
-#include "yunx/session.hpp"
+#include "linosx/session.hpp"
 #include <cstdlib>
 #include <pwd.h>
 #include <stdexcept>
@@ -26,7 +26,7 @@ fs::path runtime() {
         "Set XDG_RUNTIME_DIR to a private session directory");
   fs::path p = e;
   owned(p);
-  p /= "yunx";
+  p /= "linosx";
   private_dir(p);
   return p;
 }
@@ -39,7 +39,7 @@ fs::path prefix() {
   if (!base.is_absolute())
     throw std::runtime_error("XDG_DATA_HOME must be absolute");
   fs::create_directories(base);
-  auto p = base / "yunx";
+  auto p = base / "linosx";
   private_dir(p);
   p /= "prefix";
   private_dir(p);

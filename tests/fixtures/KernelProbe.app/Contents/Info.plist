@@ -5,7 +5,7 @@
 	<key>CFBundleExecutable</key>
 	<string>Probe</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.yunx.probe</string>
+	<string>org.linosx.probe</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>LSMinimumSystemVersion</key>

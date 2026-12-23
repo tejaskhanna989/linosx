@@ -1,7 +1,7 @@
 /* Position-independent SysV x86-64 leaf routines, compiled as read-only
  * data in the host shim. Copied to an RX guest mapping. Never called by the
  * supervisor. Guest code/data pointers have no meaning in the supervisor. */
-.section .rodata.yunx_strings,"a",@progbits
+.section .rodata.linosx_strings,"a",@progbits
 .p2align 4
 .hidden yx_leaf_text
 .global yx_leaf_text

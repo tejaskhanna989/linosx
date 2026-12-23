@@ -1,7 +1,7 @@
 // Small typed session RPC, not Apple's serialized XPC ABI. All persistent
 // values are bound SQL parameters in a private prefix, never host key paths.
-#include "yunx/services.hpp"
-#include "yunx/distributed.hpp"
+#include "linosx/services.hpp"
+#include "linosx/distributed.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -142,7 +142,7 @@ void exec(const char *s) {
 } // namespace
 void init(const std::filesystem::path &p) {
   sqlite3 *d = nullptr;
-  auto f = p / "Library/Preferences/yunx-session.sqlite3";
+  auto f = p / "Library/Preferences/linosx-session.sqlite3";
   int r = sqlite3_open_v2(f.c_str(), &d,
                           SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |
                               SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_PRIVATECACHE,
@@ -176,7 +176,7 @@ static std::string run(int fd, pid_t peer, const char *data, size_t n,
     Dict reply;
     auto finish = [&](int code) {
       fprintf(stderr,
-              "yunxd pid=%d dictionary=%.80s operation=%.32s status=%d\n",
+              "linosxd pid=%d dictionary=%.80s operation=%.32s status=%d\n",
               int(peer), svc.c_str(), op.c_str(), code);
       return encode(reply, code);
     };
@@ -208,7 +208,7 @@ static std::string run(int fd, pid_t peer, const char *data, size_t n,
     if (op == "ping" &&
         (svc == "com.apple.cfprefsd.xpc.agent" ||
          svc == "com.apple.system.notification_center" ||
-         svc == "org.yunx.distributed-notifications" ||
+         svc == "org.linosx.distributed-notifications" ||
          svc == "com.apple.runningboardd" || svc == "com.apple.securityd")) {
       reply["protocol"] = integer(1);
       return finish(0);
@@ -221,7 +221,7 @@ static std::string run(int fd, pid_t peer, const char *data, size_t n,
       reply["osstatus"] = integer(-60005);
       return finish(0);
     } // never host authorization
-    if (svc == "org.yunx.distributed-notifications") {
+    if (svc == "org.linosx.distributed-notifications") {
       const auto optional = [&](const char *field) -> distributed::Text {
         return d.contains(field) ? distributed::Text(notice_text(d, field))
                                  : std::nullopt;

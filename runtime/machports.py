@@ -158,7 +158,7 @@ class Ports:
             return 6  # KERN_RESOURCE_SHORTAGE; bound retained capabilities
         fd = -1
         try:
-            fd = os.memfd_create("yunx-mach-memory", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+            fd = os.memfd_create("linosx-mach-memory", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
             os.ftruncate(fd, n)
             fcntl.fcntl(fd, fcntl.F_ADD_SEALS, fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
             self.serial += 0x101

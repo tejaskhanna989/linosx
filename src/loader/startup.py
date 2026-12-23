@@ -87,7 +87,7 @@ class Startup:
             self.link(self.order)
         except Exception as e:
             try:
-                e.yunx_load_report = self.report(str(e))
+                e.linosx_load_report = self.report(str(e))
             finally:
                 self.close()
             raise

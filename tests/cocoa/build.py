@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as tmp:
     plistlib.dumps(
         dict(
             CFBundleExecutable="CocoaProbe",
-            CFBundleIdentifier="org.yunx.conformance.cocoa",
+            CFBundleIdentifier="org.linosx.conformance.cocoa",
             CFBundlePackageType="APPL",
             NSPrincipalClass="ProbeApp",
             NSMainNibFile="Probe",

@@ -1,7 +1,7 @@
 {
   "fixture_only": true,
   "observed_mapped_clients": {
-    "0x400007": "Partial \u2014 YunX partial interface",
+    "0x400007": "Partial \u2014 LinOSX partial interface",
     "0x40000b": "Partial \u2014 Application menu"
   },
   "owner_pid": 1633484,

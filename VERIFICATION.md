@@ -1,4 +1,4 @@
-# YunX 0.10.0 · Arch Linux x86-64 / X11 verification
+# LinOSX 0.10.0 · Arch Linux x86-64 / X11 verification
 
 **All four specific 0.9.0 stops cleared on the original publisher DMGs. Clipy now returns normally; none of the four showed a mapped application client.** The full X11 suite exits **1** at the unchanged Firefox browser gate. That is separate from the two successful 10/10 CTest runs.
 
@@ -41,7 +41,7 @@ The fresh ordered session was **Bean 22, Hex Fiend 39, Sloth 38, Clipy 25, HandB
 
 | Check | Result |
 |---|---|
-| Arch [GCC 16.2.1](evidence/arch/gcc/build-and-ctest.log) / [Clang 23.1.5](evidence/arch/clang/build-and-ctest.log) | Two clean Release builds, Vulkan enabled. **10/10 in 23.48 s** / **10/10 in 22.90 s**. Each built `yunx`, `yunxd`, `yunx-mount`, `yunx-loader` and the system, GUI and Vulkan shared shims. GCC installation shipped. |
+| Arch [GCC 16.2.1](evidence/arch/gcc/build-and-ctest.log) / [Clang 23.1.5](evidence/arch/clang/build-and-ctest.log) | Two clean Release builds, Vulkan enabled. **10/10 in 23.48 s** / **10/10 in 22.90 s**. Each built `linosx`, `linosxd`, `linosx-mount`, `linosx-loader` and the system, GUI and Vulkan shared shims. GCC installation shipped. |
 | New guest contracts, both compilers | Real concurrent/derived/serial queue identities, lifetime and callback order; UTF-8 content, nil, guest overrides, static, block and opaque cases; bad attribute, invalid/freed receiver and read-only-write negatives. ZMM0/ZMM31 and K7 survive a real cross-page store; on this CPU the restart live mask was `0xe4`. |
 | Larger graphs | 33-plugin dependency closure at startup **and** through `dlopen`, then 48 images including the main executable. An oversized dependency group returned NULL/`dlerror`, left both failed images absent, and permitted another image to use the last slot. Prior NODELETE, scope, path, VM, ownership, optional-call and write-fault controls still pass. |
 | [EdenMath / Puzzles](evidence/arch/session.json) | EdenMath displayed **56**. Puzzles Flip moved, undid, saved **364 bytes**, reloaded in a fresh process and undid again; Fifteen restored tile interiors, gap and counter. Normal exits. |

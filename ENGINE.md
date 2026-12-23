@@ -1,4 +1,4 @@
-# YunX 0.10.0 · Implementation boundaries
+# LinOSX 0.10.0 · Implementation boundaries
 
 ## Native state at a demand-page restart
 
@@ -52,7 +52,7 @@ On LP64 the seed at **+40** belongs to a real backing object. The two-word heade
 
 ## Startup accounting
 
-`runtime/budget.py` and `src/loader/call_budget.py` count **worker dispatch returns**, not instructions, basic blocks or elapsed idle time. Default per invocation: 250,000 (previously 32,000). Set `YUNX_CALL_BUDGET` to an integer from 1 through 250,000 in the launcher environment. This does not extend the cumulative startup ceiling (250,000 / 150 s), input-event allowance (1.8 million / 24 s), or independent native worker slice limits. The finite synthetic loop in `guest-guards` completes at 5,000 and stops at 1,024. Near the cutoff it repeats one call site with period 1.
+`runtime/budget.py` and `src/loader/call_budget.py` count **worker dispatch returns**, not instructions, basic blocks or elapsed idle time. Default per invocation: 250,000 (previously 32,000). Set `LINOSX_CALL_BUDGET` to an integer from 1 through 250,000 in the launcher environment. This does not extend the cumulative startup ceiling (250,000 / 150 s), input-event allowance (1.8 million / 24 s), or independent native worker slice limits. The finite synthetic loop in `guest-guards` completes at 5,000 and stops at 1,024. Near the cutoff it repeats one call site with period 1.
 
 `native_execution.budget` reports the longest invocation, limit kind/count and at most 32 windows. Up to 256 observations per window give nesting depth, entry, invocation and cumulative ordinals, hot return sites (module-relative where known), counts, distinct first-two-argument pairs and change in the guest heap cursor. A short repeating sequence of sites has a `site_period`; `null` means none detected up to period 32 in that window. A changing argument or heap cursor alone does **not** prove useful forward progress; compare windows **and** the eventual stop or return.
 

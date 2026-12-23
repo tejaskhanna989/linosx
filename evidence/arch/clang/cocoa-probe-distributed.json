@@ -6,7 +6,7 @@
   "stopped": null,
   "bundle": {
     "CFBundleExecutable": "CocoaProbe",
-    "CFBundleIdentifier": "org.yunx.conformance.cocoa",
+    "CFBundleIdentifier": "org.linosx.conformance.cocoa",
     "CFBundleShortVersionString": null,
     "LSMinimumSystemVersion": null,
     "NSHighResolutionCapable": null,
@@ -309,11 +309,11 @@
   },
   "xpc_sync_replies": {},
   "service_endpoint_calls": {
-    "org.yunx.distributed-notifications:subscribe": 6,
-    "org.yunx.distributed-notifications:suspend": 2,
-    "org.yunx.distributed-notifications:cancel": 6,
-    "org.yunx.distributed-notifications:next": 12,
-    "org.yunx.distributed-notifications:post": 1
+    "org.linosx.distributed-notifications:subscribe": 6,
+    "org.linosx.distributed-notifications:suspend": 2,
+    "org.linosx.distributed-notifications:cancel": 6,
+    "org.linosx.distributed-notifications:next": 12,
+    "org.linosx.distributed-notifications:post": 1
   },
   "preferred_languages": {
     "language": "en-US",
@@ -350,7 +350,7 @@
       "task_ports": {},
       "xpc_sync_replies": {},
       "service_endpoint_calls": {
-        "org.yunx.distributed-notifications:post": 4
+        "org.linosx.distributed-notifications:post": 4
       },
       "distributed_notifications": {
         "posted": 4

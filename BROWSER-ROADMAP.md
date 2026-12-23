@@ -1,18 +1,18 @@
 # Safari and Finder: honest scope and staged path
 
-This document records what "make Safari work" would actually require from YunX.
+This document records what "make Safari work" would actually require from LinOSX.
 It is a plan, not a result. No Safari or Finder pass is claimed, and none of the
 gates below are met today.
 
 ## Why Finder is not a launchable target
 
-Finder is not an application bundle you can feed to `yunx`. It is a session
+Finder is not an application bundle you can feed to `linosx`. It is a session
 agent: `/System/Library/CoreServices/Finder.app` runs inside a logged-in macOS
 session and talks to WindowServer, Dock, LaunchServices, the pasteboard server,
 FSEvents and the rest of `launchd`'s user domain. It has no self-contained
 runtime, no installer, and no distribution channel outside a macOS install.
 
-YunX launches one guest application bundle against a modeled userland
+LinOSX launches one guest application bundle against a modeled userland
 (`src/cli/launch.cpp`, `src/loader/startup.py`). A Finder-shaped goal therefore
 means emulating a macOS login session, not porting an app. That is a different
 project. A tractable substitute is an ordinary Cocoa file-manager app run as a
@@ -35,7 +35,7 @@ Safari Technology Preview is the only realistically obtainable build: it is a
 DMG that bundles its own WebKit frameworks. Even then the engine, helpers and
 system services remain macOS-dependent, and Apple distributes it for macOS only.
 
-## What YunX already has that maps onto this
+## What LinOSX already has that maps onto this
 
 - Mach ports / bootstrap subset: `runtime/machports.py`, `src/ipc/broker.py`
 - Synchronous libxpc dictionary subset: `runtime/xpc_sync.py`
@@ -73,7 +73,7 @@ That is a real base, but it is a userland compatibility layer, not a kernel.
 - **M0 -- Input and provenance.** Obtain a Safari Technology Preview DMG (or a
   Safari.app from a macOS install the user owns) and record its SHA-256. Without
   this, no stage can run. Inspect its frameworks, XPC services and Mach-O load
-  commands with `yunx --info` / `yunx-mount` in CI.
+  commands with `linosx --info` / `linosx-mount` in CI.
 - **M1 -- Static dependency census.** Enumerate every dylib, XPC service and
   private framework the app loads; classify each as bundled, modeled, or
   missing. Publish the list. Expect this alone to be very large.
@@ -105,8 +105,8 @@ read-only Mach-O header census. Nothing was extracted to permanent storage and
 nothing was launched.
 
 - The DMG is **APFS** (`Safari Technology Preview.apfs`) and holds a single
-  **`Safari Technology Preview.pkg`**. YunX's DMG reader handles HFS images and
-  no package installer, so this media cannot be staged by `yunx-mount` today.
+  **`Safari Technology Preview.pkg`**. LinOSX's DMG reader handles HFS images and
+  no package installer, so this media cannot be staged by `linosx-mount` today.
 - The pkg's Payload is gzip-compressed cpio (odc format), 622,363,989 bytes
   uncompressed, containing `Safari Technology Preview.app` (1,197 entries).
 - The app **bundles its own WebKit.framework, JavaScriptCore.framework,
@@ -127,7 +127,7 @@ nothing was launched.
   consequences; none of that exists yet.
 
 Implication: the realistic first CI milestone is to cache the extracted
-`.app` (not the DMG) as a workflow artifact, run `yunx --info` on it, then a
+`.app` (not the DMG) as a workflow artifact, run `linosx --info` on it, then a
 single launch attempt whose report identifies the first missing dependency.
 That is evidence, not a Safari pass.
 

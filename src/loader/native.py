@@ -39,7 +39,7 @@ class Space:
         self.vector_samples = []
         struct.pack_into("<H", self.fx, 0, 0x37F)
         struct.pack_into("<I", self.fx, 24, 0x1F80)
-        self.fd = os.memfd_create("yunx-guest-pages", os.MFD_CLOEXEC)
+        self.fd = os.memfd_create("linosx-guest-pages", os.MFD_CLOEXEC)
         self.end = 0
         self.maps = {}
         self.shared = {}  # guest mapping start -> owned sealed memfd
@@ -195,7 +195,7 @@ class Space:
         self.reg, self.fx = ctx[0][:], ctx[1][:]
 
     def spawn(self):
-        fd = os.memfd_create("yunx-guest-layout", os.MFD_CLOEXEC)
+        fd = os.memfd_create("linosx-guest-layout", os.MFD_CLOEXEC)
         s, t = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         s.settimeout(3)
         try:
@@ -206,7 +206,7 @@ class Space:
                 for a in self.starts for n, o, p in (self.maps[a],)
             )
             assert os.write(fd, data) == len(data)
-            exe = Path(os.environ["YUNX_BINDIR"]) / "yunx-loader"
+            exe = Path(os.environ["LINOSX_BINDIR"]) / "linosx-loader"
             self.p = sp.Popen(
                 [str(exe), "--cpu", str(t.fileno()), str(self.fd), str(fd), *map(str, extra)],
                 pass_fds=(t.fileno(), fd, self.fd, *extra),

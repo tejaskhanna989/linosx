@@ -11,7 +11,7 @@ for label in ("baseline", "current", "legacy-handoff"):
     ver = "090" if old else "100"
     d = p / label
     rep = J(d / "report.json")
-    ordinary = J(p.parent / ("yunx-" + ver) / "firefox.json")
+    ordinary = J(p.parent / ("linosx-" + ver) / "firefox.json")
     mods = lambda r: {m["member"]: m["slice_sha256"] for m in r["modules"]}
     assert (
         mods(rep) == mods(ordinary)

@@ -8,8 +8,8 @@ sys.path.insert(0, str(P(__file__).resolve().parent))
 from snap import frame
 from wm_control import close
 
-out = P(os.environ["YUNX_OUT"])
-exe = P(os.environ["YUNX_BIN"]) / "yunx"
+out = P(os.environ["LINOSX_OUT"])
+exe = P(os.environ["LINOSX_BIN"]) / "linosx"
 results = []
 
 
@@ -27,7 +27,7 @@ for i, name in enumerate(sys.argv[1:], 1):
     before = clients()
     tag = "utility-" + str(i)
     report = out / (tag + "-runtime.json")
-    journal = P(os.environ["XDG_RUNTIME_DIR"]) / "yunx/missing_symbols.log"
+    journal = P(os.environ["XDG_RUNTIME_DIR"]) / "linosx/missing_symbols.log"
     before_bytes = journal.stat().st_size if journal.exists() else 0
     seen = {}
     started = time.monotonic()
@@ -41,7 +41,7 @@ for i, name in enumerate(sys.argv[1:], 1):
     p = sp.Popen([exe, "--report", report, name], start_new_session=True)
     try:
         while time.monotonic() - started < 180:
-            if os.environ.get("YUNX_PROCESS_DIAG") and len(samples) < 3 and time.monotonic() - started >= (30, 90, 150)[len(samples)]:
+            if os.environ.get("LINOSX_PROCESS_DIAG") and len(samples) < 3 and time.monotonic() - started >= (30, 90, 150)[len(samples)]:
                 # /proc snapshots are observational and only include the
                 # launched supervisor and its descendants on this runner.
                 rows = {}
@@ -71,7 +71,7 @@ for i, name in enumerate(sys.argv[1:], 1):
                         continue
                     seen[w] = dict(
                         mapped=True,
-                        recovery=title.endswith(" — YunX partial interface"),
+                        recovery=title.endswith(" — LinOSX partial interface"),
                         guest_alert=title.endswith(" — Alert"),
                         title=title,
                         wm_class=cmd("xprop", "-id", w, "WM_CLASS"),

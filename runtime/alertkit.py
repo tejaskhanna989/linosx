@@ -45,7 +45,7 @@ class Alerts:
         d = o.obj[p]
         self.active = True
         reply = 0
-        w = tk.Toplevel(v.tk, class_="YunXAlert")
+        w = tk.Toplevel(v.tk, class_="LinOSXAlert")
         w.wm_client(socket.gethostname())
         w.title(v.g.b.name + " — Alert")
         w.resizable(False, False)

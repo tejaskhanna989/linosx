@@ -339,9 +339,9 @@ class Processes:
                     **{
                         n: os.environ[n]
                         for n in (
-                            "YUNX_BINDIR",
-                            "YUNX_CALL_BUDGET",
-                            "YUNX_PREFIX",
+                            "LINOSX_BINDIR",
+                            "LINOSX_CALL_BUDGET",
+                            "LINOSX_PREFIX",
                             "XDG_RUNTIME_DIR",
                             "HOME",
                             "XDG_DATA_HOME",

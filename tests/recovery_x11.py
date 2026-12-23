@@ -11,8 +11,8 @@ from archive_sample import sample
 from wm_control import close
 from snap import frame
 
-out = P(os.environ["YUNX_OUT"])
-exe = P(os.environ["YUNX_BIN"]) / "yunx"
+out = P(os.environ["LINOSX_OUT"])
+exe = P(os.environ["LINOSX_BIN"]) / "linosx"
 
 
 def cmd(*a):
@@ -21,7 +21,7 @@ def cmd(*a):
     ).stdout.strip()
 
 
-with tempfile.TemporaryDirectory(dir=os.environ["YUNX_WORK"]) as temp:
+with tempfile.TemporaryDirectory(dir=os.environ["LINOSX_WORK"]) as temp:
     app = P(temp) / "Partial.app"
     shutil.copytree(here / "fixtures/CocoaProbe.app", app)
     info = app / "Contents/Info.plist"
@@ -43,11 +43,11 @@ with tempfile.TemporaryDirectory(dir=os.environ["YUNX_WORK"]) as temp:
                 ) and "IsViewable" in cmd("xwininfo", "-id", w):
                     seen[w] = cmd("xdotool", "getwindowname", w)
             if any(t.endswith(" — Application menu") for t in seen.values()) and any(
-                t.endswith(" — YunX partial interface") for t in seen.values()
+                t.endswith(" — LinOSX partial interface") for t in seen.values()
             ):
                 break
             time.sleep(0.05)
-        w = next(w for w, t in seen.items() if t.endswith(" — YunX partial interface"))
+        w = next(w for w, t in seen.items() if t.endswith(" — LinOSX partial interface"))
         assert any(t.endswith(" — Application menu") for t in seen.values())
         time.sleep(0.15)
         (out / "recovery.png").write_bytes(frame(int(w, 16), 460, 108))

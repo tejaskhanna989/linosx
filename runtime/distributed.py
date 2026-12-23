@@ -1,5 +1,5 @@
-"""NSDistributedNotificationCenter, scoped to the login's private YunX bus.
-Observer pointers and selector PCs stay in this task. yunxd owns subscriptions,
+"""NSDistributedNotificationCenter, scoped to the login's private LinOSX bus.
+Observer pointers and selector PCs stay in this task. linosxd owns subscriptions,
 filters, suspension state and queued values; polling never steals another
 client's deliveries. Only data property lists cross the connection.
 """
@@ -7,7 +7,7 @@ client's deliveries. Only data property lists cross the connection.
 import collections, time
 from macho import need
 
-SERVICE = "org.yunx.distributed-notifications"
+SERVICE = "org.linosx.distributed-notifications"
 CLASS = "NSDistributedNotificationCenter"
 
 

@@ -31,7 +31,7 @@ confirmed = (
     (out / "broker.log")
     .read_text()
     .count(
-        f"yunxd pid={pid} dictionary=org.yunx.distributed-notifications operation=subscribe status=0\n"
+        f"linosxd pid={pid} dictionary=org.linosx.distributed-notifications operation=subscribe status=0\n"
     )
 )
 assert confirmed == s

@@ -44,7 +44,7 @@ def tied_to(ppid):
 
 
 def snapshot(u):
-    fd = os.memfd_create("yunx-fork-pages", os.MFD_CLOEXEC)
+    fd = os.memfd_create("linosx-fork-pages", os.MFD_CLOEXEC)
     try:
         os.ftruncate(fd, u.end)
         pos = total = 0

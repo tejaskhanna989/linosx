@@ -1,8 +1,10 @@
 name: Safari Technology Preview probe (observation only)
 on:
   workflow_dispatch:
+# Draft release assets require write access; the token is used only for the
+# download step and is not passed into the unprivileged guest run.
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -19,52 +21,52 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/yunx-stp-input
+          mkdir -p /tmp/linosx-stp-input
           gh release download yunx-baseline-input-0.10.0 --repo "$GH_REPOSITORY" \
-            --pattern SafariTechnologyPreview.dmg --dir /tmp/yunx-stp-input
-          cd /tmp/yunx-stp-input
+            --pattern SafariTechnologyPreview.dmg --dir /tmp/linosx-stp-input
+          cd /tmp/linosx-stp-input
           sha256sum SafariTechnologyPreview.dmg
           echo "05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e5188d452  SafariTechnologyPreview.dmg" | sha256sum -c -
       - name: Build, stage and probe as unprivileged user
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/probe-logs" /tmp/yunx-stp-src /tmp/yunx-stp-build /tmp/yunx-stp-install /tmp/yunx-stp-run /tmp/yunx-stp-app
-          cp -a "$GITHUB_WORKSPACE/." /tmp/yunx-stp-src/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/yunx-stp-src /tmp/yunx-stp-build /tmp/yunx-stp-install /tmp/yunx-stp-run /tmp/yunx-stp-app /tmp/yunx-stp-input "$GITHUB_WORKSPACE/probe-logs"
+          mkdir -p "$GITHUB_WORKSPACE/probe-logs" /tmp/linosx-stp-src /tmp/linosx-stp-build /tmp/linosx-stp-install /tmp/linosx-stp-run /tmp/linosx-stp-app
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-stp-src/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-stp-src /tmp/linosx-stp-build /tmp/linosx-stp-install /tmp/linosx-stp-run /tmp/linosx-stp-app /tmp/linosx-stp-input "$GITHUB_WORKSPACE/probe-logs"
           export CC=clang CXX=clang++
           export LOGDIR="$GITHUB_WORKSPACE/probe-logs"
-          runuser -u yunxtest --preserve-environment -- bash -c '
+          runuser -u linosxtest --preserve-environment -- bash -c '
             set -uo pipefail
             { cat /etc/arch-release; uname -a; id; pacman -Q; "$CC" --version; "$CXX" --version; } > "$LOGDIR/environment.txt" 2>&1
-            cd /tmp/yunx-stp-src
-            cmake -S . -B /tmp/yunx-stp-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1 || exit 1
-            cmake --build /tmp/yunx-stp-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1 || exit 1
-            cmake --install /tmp/yunx-stp-build --prefix /tmp/yunx-stp-install >> "$LOGDIR/build.txt" 2>&1 || exit 1
+            cd /tmp/linosx-stp-src
+            cmake -S . -B /tmp/linosx-stp-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1 || exit 1
+            cmake --build /tmp/linosx-stp-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1 || exit 1
+            cmake --install /tmp/linosx-stp-build --prefix /tmp/linosx-stp-install >> "$LOGDIR/build.txt" 2>&1 || exit 1
 
             # Stage the outer DMG and its single installer package in scratch.
-            cd /tmp/yunx-stp-app
-            7z x -y /tmp/yunx-stp-input/SafariTechnologyPreview.dmg "Safari Technology Preview.pkg" > "$LOGDIR/stage.txt" 2>&1 || exit 1
+            cd /tmp/linosx-stp-app
+            7z x -y /tmp/linosx-stp-input/SafariTechnologyPreview.dmg "Safari Technology Preview.pkg" > "$LOGDIR/stage.txt" 2>&1 || exit 1
             7z x -y "Safari Technology Preview.pkg" >> "$LOGDIR/stage.txt" 2>&1 || exit 1
             gzip -dc SafariPackage.pkg/Payload | cpio -idm --quiet >> "$LOGDIR/stage.txt" 2>&1 || exit 1
-            APP="/tmp/yunx-stp-app/Applications/Safari Technology Preview.app"
+            APP="/tmp/linosx-stp-app/Applications/Safari Technology Preview.app"
             find "$APP" -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/staged.sha256"
 
-            export HOME=/tmp/yunx-stp-run/home XDG_RUNTIME_DIR=/tmp/yunx-stp-run/runtime YUNX_BIN=/tmp/yunx-stp-install/bin YUNX_OUT="$LOGDIR" DISPLAY=:95
+            export HOME=/tmp/linosx-stp-run/home XDG_RUNTIME_DIR=/tmp/linosx-stp-run/runtime LINOSX_BIN=/tmp/linosx-stp-install/bin LINOSX_OUT="$LOGDIR" DISPLAY=:95
             mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
             Xvfb :95 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
             trap "kill $xv $wm $broker 2>/dev/null || :" EXIT
             for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
             openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
             for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q "window id" && break; sleep .05; done
-            "$YUNX_BIN/yunxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
+            "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
 
-            "$YUNX_BIN/yunx" --info "$APP" > "$LOGDIR/info.txt" 2>&1
+            "$LINOSX_BIN/linosx" --info "$APP" > "$LOGDIR/info.txt" 2>&1
             echo "info exit: $?" >> "$LOGDIR/info.txt"
-            timeout 180 "$YUNX_BIN/yunx" --report "$LOGDIR/safari-launch.json" "$APP" > "$LOGDIR/launch.txt" 2>&1
+            timeout 180 "$LINOSX_BIN/linosx" --report "$LOGDIR/safari-launch.json" "$APP" > "$LOGDIR/launch.txt" 2>&1
             echo "launch exit: $?" >> "$LOGDIR/launch.txt"
-            cp "$XDG_RUNTIME_DIR/yunx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
+            cp "$XDG_RUNTIME_DIR/linosx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
           '
       - name: Upload probe logs even on failure
         if: always()

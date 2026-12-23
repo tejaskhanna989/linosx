@@ -8,13 +8,13 @@ from fault_trace import peek
 
 class CallBudget:
     def __init__(self):
-        raw = os.environ.get("YUNX_CALL_BUDGET", "1000000")
+        raw = os.environ.get("LINOSX_CALL_BUDGET", "1000000")
         demand(
             raw.isascii()
             and raw.isdecimal()
             and len(raw) <= 7
             and 1 <= int(raw) <= 1000000,
-            "YUNX_CALL_BUDGET must be an integer in [1,1000000]",
+            "LINOSX_CALL_BUDGET must be an integer in [1,1000000]",
         )
         self.limit = int(raw)
         self.windows = deque(maxlen=32)

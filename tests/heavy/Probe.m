@@ -67,7 +67,7 @@ extern const Ref kIOSurfaceWidth, kIOSurfaceHeight, kIOSurfaceBytesPerRow,
   return p;
 }
 @end
-static const char *handoff = "org.yunx.test.right-handoff";
+static const char *handoff = "org.linosx.test.right-handoff";
 static int refused(I srv) {
   I rx = 0, b[16] = {19 | 21 << 8, 24, srv, 0, 0, 31337};
   if (mach_port_allocate(1, 1, &rx))

@@ -74,9 +74,9 @@ class Volume:
         self.new(VERSION_FILE, 0o100444).data.extend(
             plistlib.dumps(
                 {
-                    "ProductName": "YunX",
+                    "ProductName": "LinOSX",
                     "ProductVersion": ".".join(map(str, GUEST_PRODUCT_VERSION)),
-                    "ProductBuildVersion": "YunX-" + VERSION,
+                    "ProductBuildVersion": "LinOSX-" + VERSION,
                 }
             )
         )
@@ -414,9 +414,9 @@ class Volume:
                          free, free, 4096, max(0, 4096 - len(self.nodes)))
         struct.pack_into("<II", buf, 48, 1, 1)  # virtual fsid
         struct.pack_into("<I", buf, 56, 501)  # virtual guest owner
-        buf[72:77] = b"yunx\0"
+        buf[72:77] = b"linosx\0"
         buf[88:90] = b"/\0"
-        buf[1112:1117] = b"yunx\0"
+        buf[1112:1117] = b"linosx\0"
         self.k.c.wr(out, bytes(buf))
         return 0
 

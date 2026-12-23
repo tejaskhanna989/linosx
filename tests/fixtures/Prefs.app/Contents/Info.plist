@@ -5,6 +5,6 @@
 	<key>CFBundleExecutable</key>
 	<string>Prefs</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.yunx.prefs</string>
+	<string>org.linosx.prefs</string>
 </dict>
 </plist>

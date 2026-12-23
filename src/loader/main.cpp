@@ -10,6 +10,6 @@ int main(int argc, char **argv) {
     return inspect(argv[2]);
   if (argc == 3 && std::string_view(argv[1]) == "--inspect-cache")
     return cache_info(argv[2]);
-  fputs("usage: yunx-loader --inspect EXECUTABLE\n", stderr);
+  fputs("usage: linosx-loader --inspect EXECUTABLE\n", stderr);
   return 64;
 }

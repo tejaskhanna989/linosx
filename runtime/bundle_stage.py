@@ -73,7 +73,7 @@ def stage(path, member):
                 if len(matches) == 1:
                     candidate = matches[0]
         demand(candidate in d.apps, "Select --member from: " + ", ".join(d.apps[:16]))
-        mounts = Path(os.environ["XDG_RUNTIME_DIR"]) / "yunx/mounts"
+        mounts = Path(os.environ["XDG_RUNTIME_DIR"]) / "linosx/mounts"
         digest_root = mounts / d.sha256
         root = digest_root / "regular-links-v2"
         # Each DMG is immutable. Keep the original relative path for multi-app images.

@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
             {
                 "CFBundlePackageType": "APPL",
                 "CFBundleExecutable": "HeavyProbe",
-                "CFBundleIdentifier": "org.yunx.heavy.probe",
+                "CFBundleIdentifier": "org.linosx.heavy.probe",
             },
             fmt=plistlib.FMT_BINARY,
         )

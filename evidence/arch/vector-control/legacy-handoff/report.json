@@ -1909,7 +1909,7 @@
   "xpc_sync_replies": {},
   "service_endpoint_calls": {
     "com.apple.cfprefsd.xpc.agent:set": 1,
-    "org.yunx.distributed-notifications:subscribe": 3,
+    "org.linosx.distributed-notifications:subscribe": 3,
     "com.apple.cfprefsd.xpc.agent:get": 6
   },
   "preferred_languages": {

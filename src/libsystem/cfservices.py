@@ -58,7 +58,7 @@ class CFServices:
         self.cbs = {}
         self.dirs = []
         self.pref = {
-            n: o.string("YunX/" + n)
+            n: o.string("LinOSX/" + n)
             for n in (
                 "CurrentApplication",
                 "AnyApplication",

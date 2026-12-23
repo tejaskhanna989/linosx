@@ -1,11 +1,11 @@
 import ctypes as C, os
 from pathlib import Path
 
-base = Path(os.environ["YUNX_BINDIR"])
-p = base if (base / "libyunx-system.so").exists() else base / "../lib/yunx"
-system = C.CDLL(str(p / "libyunx-system.so"))
+base = Path(os.environ["LINOSX_BINDIR"])
+p = base if (base / "liblinosx-system.so").exists() else base / "../lib/linosx"
+system = C.CDLL(str(p / "liblinosx-system.so"))
 system.yx_absolute_time.restype = C.c_uint64
-gui = C.CDLL(str(p / "libyunx-gui.so"))
+gui = C.CDLL(str(p / "liblinosx-gui.so"))
 gui.yx_rgb.argtypes = [
     C.c_void_p,
     C.c_size_t,

@@ -21,18 +21,18 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/heavy-logs" /tmp/yunx-heavy-source /tmp/yunx-heavy-build /tmp/yunx-heavy-install /tmp/yunx-heavy-work
-          cp -a "$GITHUB_WORKSPACE/." /tmp/yunx-heavy-source/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/yunx-heavy-source /tmp/yunx-heavy-build /tmp/yunx-heavy-install /tmp/yunx-heavy-work "$GITHUB_WORKSPACE/heavy-logs"
+          mkdir -p "$GITHUB_WORKSPACE/heavy-logs" /tmp/linosx-heavy-source /tmp/linosx-heavy-build /tmp/linosx-heavy-install /tmp/linosx-heavy-work
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-heavy-source/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-heavy-source /tmp/linosx-heavy-build /tmp/linosx-heavy-install /tmp/linosx-heavy-work "$GITHUB_WORKSPACE/heavy-logs"
           export LOGDIR="$GITHUB_WORKSPACE/heavy-logs"
-          cat > /tmp/yunx-heavy-test.sh <<'SCRIPT'
+          cat > /tmp/linosx-heavy-test.sh <<'SCRIPT'
           set -euo pipefail
-          cd /tmp/yunx-heavy-source
-          cmake -S . -B /tmp/yunx-heavy-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON > "$LOGDIR/build.txt" 2>&1
-          cmake --build /tmp/yunx-heavy-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
-          cmake --install /tmp/yunx-heavy-build --prefix /tmp/yunx-heavy-install >> "$LOGDIR/build.txt" 2>&1
-          cd /tmp/yunx-heavy-work
+          cd /tmp/linosx-heavy-source
+          cmake -S . -B /tmp/linosx-heavy-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON > "$LOGDIR/build.txt" 2>&1
+          cmake --build /tmp/linosx-heavy-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
+          cmake --install /tmp/linosx-heavy-build --prefix /tmp/linosx-heavy-install >> "$LOGDIR/build.txt" 2>&1
+          cd /tmp/linosx-heavy-work
           curl -fL --retry 2 --connect-timeout 30 --max-time 600 https://github.com/audacity/audacity/releases/download/Audacity-3.7.7/audacity-macOS-3.7.7-x86_64.dmg -o audacity.dmg
           echo '8c9bf8bdca75ffb1d6cfe5c28b04869ec1150c65f246983e70d901847e94d4b9  audacity.dmg' | sha256sum -c -
           curl -fL --retry 2 --connect-timeout 30 --max-time 600 https://github.com/obsproject/obs-studio/releases/download/31.1.2/OBS-Studio-31.1.2-macOS-Intel.dmg -o obs.dmg
@@ -44,17 +44,17 @@ jobs:
           7z x -so -sns- audacity.dmg 'Audacity/Audacity.app/Contents/Frameworks/libz.1.dylib' >> "$LOGDIR/audacity-libz.txt" 2>/dev/null || :
           printf '\nOther libz entries:\n' >> "$LOGDIR/audacity-libz.txt"
           grep -i -A 7 '^Path = .*libz' "$LOGDIR/audacity-layout.txt" >> "$LOGDIR/audacity-libz.txt" || :
-          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" YUNX_BIN=/tmp/yunx-heavy-install/bin YUNX_OUT="$LOGDIR" DISPLAY=:97
+          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" LINOSX_BIN=/tmp/linosx-heavy-install/bin LINOSX_OUT="$LOGDIR" DISPLAY=:97
           mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
           Xvfb :97 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
           trap 'kill "$xv" "${wm:-}" "${broker:-}" 2>/dev/null || :' EXIT
           for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
           openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
           for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id' && break; sleep .05; done
-          "$YUNX_BIN/yunxd" > "$LOGDIR/broker.log" 2>&1 & broker=$!
-          cd /tmp/yunx-heavy-source
-          export YUNX_PROCESS_DIAG=1
-          python -uIB tests/utility_x11.py /tmp/yunx-heavy-work/audacity.dmg /tmp/yunx-heavy-work/obs.dmg > "$LOGDIR/observe.log" 2>&1
+          "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.log" 2>&1 & broker=$!
+          cd /tmp/linosx-heavy-source
+          export LINOSX_PROCESS_DIAG=1
+          python -uIB tests/utility_x11.py /tmp/linosx-heavy-work/audacity.dmg /tmp/linosx-heavy-work/obs.dmg > "$LOGDIR/observe.log" 2>&1
           python - <<'SUMMARY'
           import json, os, pathlib
           out=pathlib.Path(os.environ['LOGDIR'])
@@ -87,7 +87,7 @@ jobs:
           sys.exit(0 if len(results)==len(names) and all(map(passed,results)) else 1)
           SUMMARY
           SCRIPT
-          runuser -u yunxtest --preserve-environment -- bash /tmp/yunx-heavy-test.sh > "$LOGDIR/run.txt" 2>&1
+          runuser -u linosxtest --preserve-environment -- bash /tmp/linosx-heavy-test.sh > "$LOGDIR/run.txt" 2>&1
       - name: Save evidence
         uses: actions/upload-artifact@v4
         if: always()
