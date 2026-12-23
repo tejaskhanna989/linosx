@@ -20,6 +20,10 @@ class Bundles:
         k.functions[CF, "_CFBundleGetValueForInfoDictionaryKey"] = self.key
         h["NSBundle", False, "localizedStringForKey:value:table:"] = self.localized
         h["NSBundle", True, "bundleForClass:"] = self.for_class
+        h["NSBundle", True, "mainBundle"] = (
+            lambda *_: o.foundation.singleton(o.names["NSBundle"])
+        )
+        h["NSBundle", True, "bundleWithIdentifier:"] = self.identifier
         for s, f in {
             "bundlePath": lambda p, *_: o.string(self.path(p)),
             "resourcePath": lambda p, *_: o.string(self.path(p) + ("/Resources" if self.path(p).endswith(".framework") else "/Contents/Resources")),
