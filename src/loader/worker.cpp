@@ -50,6 +50,7 @@ static unsigned char alt[65536];
 static volatile sig_atomic_t first = 1;
 static vec::Layout layout;
 static uint32_t mxmask = 0xffbf;
+static U current_gs = 0;
 void trap(int sig, siginfo_t *info, void *frame) {
   auto *uc = static_cast<ucontext_t *>(frame);
   auto &m = uc->uc_mcontext;
@@ -71,6 +72,7 @@ void trap(int sig, siginfo_t *info, void *frame) {
     _exit(71);
   memcpy(rep.state.fx, fp, sizeof(rep.state.fx));
   v.save(layout, rep.state.vectors);
+  rep.state.gs = current_gs;
   if (write(3, &rep, sizeof(rep)) != sizeof(rep))
     _exit(72);
   State in{};
@@ -91,6 +93,7 @@ void trap(int sig, siginfo_t *info, void *frame) {
     _exit(73);
   // Darwin keeps the thread pointer in GS. glibc uses FS on x86-64, so the
   // worker's own C++ and the signal frame never depend on GS.
+  current_gs = in.gs;
   syscall(SYS_arch_prctl, ARCH_SET_GS, in.gs);
 }
 bool filter() {
@@ -228,6 +231,7 @@ int worker(int argc, char **argv) {
       if (syscall(SYS_arch_prctl, ARCH_SET_GS, v) ||
           syscall(SYS_arch_prctl, ARCH_GET_GS, &back) || back != v)
         return 69;
+      current_gs = v;
     }
   }
   if (!filter())

@@ -47,7 +47,19 @@ safety-critical native change.
   `src/loader/startup.py`).
 - Validated by the full Arch CI suite (GCC and Clang 11/11 CTests, X11
   fixtures); publisher and Firefox baseline keep their pre-existing failures.
-- Note for Phase 4: the observed `%gs:0x2f0` access is libc++/WTF's own
-  thread-local malloc cache, and the guest code initializes it when it reads
-  zero. Installing the zeroed block as the GS base is therefore the first
-  thing to try, before per-image static TLS offsets are needed.
+
+## Phase 4 status
+
+- The worker protocol carries the GS base; the worker installs it with
+  `ARCH_SET_GS` (seccomp allows only `ARCH_SET_GS`) and verifies the initial
+  install before entering the sandbox. Cooperative thread switches update the
+  per-thread pointer.
+- Root cause of the repeated `gs:0x2f0` fault despite "GS installed": the worker
+  trap reply did not carry GS back, so Python echoed `gs=0` on the next RUN and
+  the worker installed GS base 0. Fixed by preserving/reporting `current_gs` in
+  the worker reply and restoring it on every resume.
+- The observed `%gs:0x2f0` access is libc++/WTF's own thread-local malloc cache,
+  which initializes when it reads zero; the zeroed TLS block is therefore the
+  first payload to try before per-image static TLS offsets.
+- Safari probe is the runtime proof point (no window claim without a mapped,
+  rendered window).
