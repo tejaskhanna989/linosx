@@ -823,12 +823,17 @@ class Cocoa:
     def create(self, cl, **data):
         r = self.classes[cl]
         need(len(self.obj) < 60000, "Object budget")
-        size = max(16, (r.size + 15) & ~15)
+        extra = int(data.pop("extra_bytes", 0) or 0)
+        base_size = max(16, (r.size + 15) & ~15)
+        size = base_size + max(0, extra)
         bucket = self.available_objects.setdefault(size, [])
         p = bucket.pop() if bucket else self.c.alloc(size)
         self.c.wr(p, bytes(size))
         self.c.pq(p, cl)
-        self.obj[p] = {"class": cl, "refs": 1, **data}
+        obj = {"class": cl, "refs": 1, **data}
+        if extra:
+            obj["indexed_ivars"] = p + base_size
+        self.obj[p] = obj
         return p
 
     def string(self, s):
@@ -1356,7 +1361,17 @@ class Cocoa:
         r = self.classes.get(cls)
         need(r, "class_createInstance expects a registered Class")
         self.initialize(r)
-        return self.create(cls)
+        p = self.create(cls, extra_bytes=extra)
+        if extra:
+            size = max(16, (r.size + 15) & ~15)
+            self.obj[p]["indexed_ivars"] = p + size
+        return p
+
+    def o__object_getIndexedIvars(self, p, *_):
+        d = self.obj.get(p)
+        if not d:
+            return 0
+        return d.get("indexed_ivars", 0)
 
     def o__objc_allocWithZone(self, p, zone=0, *_):
         if not p:
