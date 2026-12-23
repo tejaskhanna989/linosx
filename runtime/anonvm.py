@@ -12,10 +12,10 @@ from host_vm import VMError, check
 PAGE = 4096
 START = 0x800000000
 END = 0xC00000000
-# A low arena (preserves the installed ABI) and a high guest-only corridor.
-# Stay clear of modules, stacks, commpage, file windows, import gates and the
-# host loader's normal high mappings. Hints are not placement requirements.
-ARENAS = ((START, END), (0x40000000000, 0x400000000000))
+# Guest-only corridors. Stay clear of fixed low structures (images/stacks/gate/
+# commpage/file windows/import gates) and the host loader's normal high
+# mappings. Hints are not placement requirements.
+ARENAS = ((START, END), (END, 0x40000000000), (0x40000000000, 0x400000000000))
 
 
 def corridor(a, e):
