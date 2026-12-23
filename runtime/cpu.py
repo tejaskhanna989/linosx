@@ -58,6 +58,14 @@ class CPU:
         hooks = getattr(self, "hooks", None)
         if hooks is not None and hooks.transfer(pc):
             return None  # guarded NULL call handled; keep executing
+        if hooks is not None:
+            near = [hex(x) for x in (pc - 1, pc + 1) if x in hooks.sites]
+            return self.calls.get(
+                pc,
+                "<unknown guest breakpoint> sites="
+                + str(len(hooks.sites))
+                + (" near=" + ",".join(near) if near else ""),
+            )
         return self.calls.get(pc, "<unknown guest breakpoint>")
 
     def map(self, a, n, p):
