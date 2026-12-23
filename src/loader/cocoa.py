@@ -557,7 +557,7 @@ class Cocoa:
             )
             intobj = m.sec.get("__objc_intobj")
             if intobj:
-                a, n = intobj
+                a, n, _ = intobj
                 iv = self.intobjs = getattr(self, "intobjs", {})
                 for off in range(0, n - 23, 24):
                     p = a + off
