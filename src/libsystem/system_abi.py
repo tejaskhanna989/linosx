@@ -1102,7 +1102,10 @@ class ABI:
             if pm & 1 and a <= p < e:
                 bs = c.rd(p, min(n, e - p))
                 i = bs.find(b"\0")
-                need(i >= 0 or (not require and len(bs) == n), "Unterminated C string")
+                need(
+                    i >= 0 or (not require and len(bs) == n),
+                    f"Unterminated C string at {hex(p)} (n={n}) in {hex(a)}..{hex(e)}",
+                )
                 return bs[:i] if i >= 0 else bs
         raise Unsupported("Invalid C string pointer")
 
