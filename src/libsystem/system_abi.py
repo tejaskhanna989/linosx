@@ -200,6 +200,10 @@ class ABI:
         self.exceptions = Exceptions(self)
         self.functions[SYS, "_pthread_create"] = self.threads.create
         self.functions[SYS, "_pthread_join"] = self.threads.join
+        SEC = "/System/Library/Frameworks/Security.framework/Versions/A/Security"
+        for n in ("_SecTaskCreateFromSelf", "_SecTaskCopyValueForEntitlement",
+                  "_SecTaskCopyValuesForEntitlements", "_SecTaskCreateWithAuditToken"):
+            self.functions[SEC, n] = lambda *_: 0
 
     def symbol(self, lib, n):
         if lib == SYS and n in self.leaves:
