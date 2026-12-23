@@ -38,6 +38,14 @@ class CFServices:
             for prefix in ("_", "__", "___"):
                 k.globals[CF, prefix + "kCFBoolean" + name] = cell
 
+        empty_arr = o.create(o.names.get("NSArray") or "NSArray", items=[], immortal=True)
+        empty_dict = o.create(o.names.get("NSDictionary") or "NSDictionary", kv=[], immortal=True)
+        for sym in ("___NSArray0__struct", "__NSArray0__struct", "_NSArray0__struct"):
+            cell = o.c.alloc(8); o.c.pq(cell, empty_arr); k.globals[CF, sym] = cell
+        for sym in ("___NSDictionary0__struct", "__NSDictionary0__struct", "_NSDictionary0__struct"):
+            cell = o.c.alloc(8); o.c.pq(cell, empty_dict); k.globals[CF, sym] = cell
+
+
         def unavailable_session(
             allocator, w, h, codec, spec, attrs, compressed, cb, ref, out
         ):
