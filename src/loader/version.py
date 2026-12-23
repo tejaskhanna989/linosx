@@ -1,6 +1,7 @@
 import os
 
 VERSION = "0.1.1"
+RELEASE_CHANNEL = "BETA"
 
 # Declared guest ABI version. This is a compatibility declaration, not a
 # claim that the corresponding macOS APIs exist. An application that refuses
