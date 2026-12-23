@@ -797,6 +797,14 @@ class Cocoa:
             return self.classes[self.obj[p]["class"]]
         if self.blocks.recognize(p):
             return self.classes[self.blocks.md]
+        iv = getattr(self, "intobjs", None)
+        if iv and p in iv:
+            addr = self.names.get("NSNumber")
+            if addr:
+                cl = self.classes.get(addr)
+                if cl:
+                    self.obj.setdefault(p, {"class": "NSNumber", "value": iv[p]})
+                    return cl
         miss = getattr(self.g, "missing", None)
         pair = miss.by_addr.get(p & -0x10000) if miss else None
         raise Unsupported(
