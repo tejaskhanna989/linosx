@@ -53,7 +53,7 @@ jobs:
             APP="/tmp/linosx-stp-app/Applications/Safari Technology Preview.app"
             find "$APP" -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/staged.sha256"
 
-            export HOME=/tmp/linosx-stp-run/home XDG_RUNTIME_DIR=/tmp/linosx-stp-run/runtime LINOSX_BIN=/tmp/linosx-stp-install/bin LINOSX_OUT="$LOGDIR" DISPLAY=:95
+            export HOME=/tmp/linosx-stp-run/home XDG_RUNTIME_DIR=/tmp/linosx-stp-run/runtime LINOSX_BIN=/tmp/linosx-stp-install/bin LINOSX_GUEST_VERSION=26.4 LINOSX_OUT="$LOGDIR" DISPLAY=:95
             mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
             Xvfb :95 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
             wm= broker=

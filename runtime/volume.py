@@ -5,10 +5,9 @@ from dataclasses import dataclass, field
 from macho import need, SYS, Unsupported
 from bundles import part
 from files import Member, Reader
-from version import VERSION, GUEST_PRODUCT_VERSION
+from version import VERSION, GUEST_PRODUCT_VERSION, GUEST_KERNEL
 
 # A declared target ABI, not an installed Apple OS or a report about the Linux host.
-GUEST_KERNEL = b"19.6.0"
 VERSION_FILE = "/System/Library/CoreServices/SystemVersion.plist"
 CS = "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices"
 
