@@ -421,7 +421,17 @@ class ABI:
     def sys__mach_absolute_time(self, *_):
         from libs import system
 
-        return system.yx_absolute_time()
+        t = system.yx_absolute_time()
+        return t if t else time.monotonic_ns() or 1
+
+    def sys__mach_approximate_time(self, *_):
+        return self.sys__mach_absolute_time()
+
+    def sys__mach_continuous_time(self, *_):
+        return self.sys__mach_absolute_time()
+
+    def sys__mach_continuous_approximate_time(self, *_):
+        return self.sys__mach_absolute_time()
 
     def sys__mach_timebase_info(self, p, *_):
         self.c.wr(p, struct.pack("<II", 1, 1))
