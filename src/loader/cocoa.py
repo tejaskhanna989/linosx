@@ -786,7 +786,7 @@ class Cocoa:
             return self.classes[self.obj[p]["class"]]
         if self.blocks.recognize(p):
             return self.classes[self.blocks.md]
-        miss = getattr(getattr(self.g, "abi", None), "missing", None)
+        miss = getattr(self.g, "missing", None)
         pair = miss.by_addr.get(p & -0x10000) if miss else None
         raise Unsupported(
             "Unmodeled Objective-C receiver "
@@ -1361,7 +1361,7 @@ class Cocoa:
         try:
             self.c.check(p, 1, 1)
         except Unsupported as error:
-            miss = getattr(getattr(self.g, "abi", None), "missing", None)
+            miss = getattr(self.g, "missing", None)
             pair = miss.by_addr.get(p & -0x10000) if miss else None
             raise Unsupported(
                 "Unmodeled Objective-C receiver "
