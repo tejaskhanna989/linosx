@@ -424,9 +424,11 @@ class Module:
             for d in self.dylibs:
                 if d.reexport:
                     mod = self.depmap.get(d.name)
-                    need(
-                        isinstance(mod, Module), "Non-bundle re-export not implemented: " + d.name + " for " + name
-                    )
+                    # A deferred system namespace is not a guest module. Its
+                    # symbols are resolved by the importing module's binding
+                    # path (ABI namespace), not from this image's export trie.
+                    if not isinstance(mod, Module):
+                        continue
                     result = mod.export(name)
                     if result:
                         break
