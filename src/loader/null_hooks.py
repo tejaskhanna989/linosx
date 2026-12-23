@@ -176,7 +176,7 @@ class Hooks:
             need(
                 target in self.g.missing.by_addr
                 or any(a <= target < e and pm & 4 for a, e, pm in c.regions),
-                "Non-NULL indirect target outside guest executable ranges",
+                "Non-NULL indirect target outside guest executable ranges: " + hex(target),
             )
             if ret:
                 p = c.r(SP) - 8
