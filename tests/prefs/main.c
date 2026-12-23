@@ -17,7 +17,7 @@ int main(int argc, char **argv) {
     Ref v = CFStringCreateWithCString(0, argv[2], 0x08000100);
     CFPreferencesSetAppValue(key, v, dom);
     CFRelease(v);
-    if (!CFPreferencesAppSynchronize(dom) || notify_post("org.yunx.changed"))
+    if (!CFPreferencesAppSynchronize(dom) || notify_post("org.linosx.changed"))
       return 18;
   } else {
     Ref v = CFPreferencesCopyAppValue(key, dom);

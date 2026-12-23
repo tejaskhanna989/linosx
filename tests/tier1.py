@@ -214,7 +214,7 @@ def main():
     global current
 
     def extract(src):
-        return P(cmd(ARCHIVE.parent / "yunx-mount", R / "examples" / src, timeout=50))
+        return P(cmd(ARCHIVE.parent / "linosx-mount", R / "examples" / src, timeout=50))
 
     eden = extract("EdenMath-1.2.2.dmg")
     app = extract("Puzzles-20200610.dmg")

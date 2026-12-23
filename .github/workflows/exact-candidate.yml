@@ -23,19 +23,19 @@ jobs:
       - name: Build unqualified candidate as an unprivileged user
         run: |
           set -euo pipefail
-          useradd -m yunxtest
+          useradd -m linosxtest
           mkdir -p /tmp/candidate-src /tmp/candidate-build /tmp/candidate-stage candidate-logs
           cp -a "$GITHUB_WORKSPACE/." /tmp/candidate-src/
-          chown -R yunxtest:yunxtest /tmp/candidate-src /tmp/candidate-build /tmp/candidate-stage "$GITHUB_WORKSPACE/candidate-logs"
-          runuser -u yunxtest -- bash -c 'set -euo pipefail; cmake -S /tmp/candidate-src -B /tmp/candidate-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON; cmake --build /tmp/candidate-build --parallel 2; cmake --install /tmp/candidate-build --prefix /tmp/candidate-stage' > candidate-logs/build.txt 2>&1
+          chown -R linosxtest:linosxtest /tmp/candidate-src /tmp/candidate-build /tmp/candidate-stage "$GITHUB_WORKSPACE/candidate-logs"
+          runuser -u linosxtest -- bash -c 'set -euo pipefail; cmake -S /tmp/candidate-src -B /tmp/candidate-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON; cmake --build /tmp/candidate-build --parallel 2; cmake --install /tmp/candidate-build --prefix /tmp/candidate-stage' > candidate-logs/build.txt 2>&1
       - name: Freeze exact archive and digest
         id: freeze
         run: |
           set -euo pipefail
           cd /tmp/candidate-stage
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -czf "$GITHUB_WORKSPACE/candidate-logs/YunX-0.1.1-unqualified-arch-x86_64.tar.gz" .
-          hash=$(sha256sum "$GITHUB_WORKSPACE/candidate-logs/YunX-0.1.1-unqualified-arch-x86_64.tar.gz" | cut -d' ' -f1)
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -czf "$GITHUB_WORKSPACE/candidate-logs/LinOSX-0.1.1-unqualified-arch-x86_64.tar.gz" .
+          hash=$(sha256sum "$GITHUB_WORKSPACE/candidate-logs/LinOSX-0.1.1-unqualified-arch-x86_64.tar.gz" | cut -d' ' -f1)
           echo "sha256=$hash" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$hash" > "$GITHUB_WORKSPACE/candidate-logs/archive.sha256"
       - uses: actions/upload-artifact@v4
@@ -65,17 +65,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p candidate-replay /tmp/candidate-exact /tmp/candidate-work /tmp/replay-source
-          echo "$EXPECTED  candidate-input/YunX-0.1.1-unqualified-arch-x86_64.tar.gz" | sha256sum -c - | tee candidate-replay/archive-hash.txt
+          echo "$EXPECTED  candidate-input/LinOSX-0.1.1-unqualified-arch-x86_64.tar.gz" | sha256sum -c - | tee candidate-replay/archive-hash.txt
           printf 'Archive SHA-256: %s\n' "$EXPECTED" | tee -a candidate-replay/archive-hash.txt
           python - <<'PYCODE'
           import tarfile
-          with tarfile.open('candidate-input/YunX-0.1.1-unqualified-arch-x86_64.tar.gz','r:gz') as tar:
+          with tarfile.open('candidate-input/LinOSX-0.1.1-unqualified-arch-x86_64.tar.gz','r:gz') as tar:
               tar.extractall('/tmp/candidate-exact',filter='data')
           PYCODE
           (cd /tmp/candidate-exact && sha256sum -c SHA256SUMS) > candidate-replay/package-hashes.txt
           cp -a "$GITHUB_WORKSPACE/." /tmp/replay-source/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/candidate-exact /tmp/candidate-work /tmp/replay-source "$GITHUB_WORKSPACE/candidate-replay"
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/candidate-exact /tmp/candidate-work /tmp/replay-source "$GITHUB_WORKSPACE/candidate-replay"
       - name: Replay original publisher interactions and Firefox
         run: |
           set -euo pipefail
@@ -89,24 +89,24 @@ jobs:
           echo 'b2e639f3570797de727b306f6617e3685127d2a14b154aabf44708ec33065125  /tmp/replay-source/examples/Puzzles-20200610.dmg' | sha256sum -c -
           curl -fL --retry 2 --connect-timeout 30 --max-time 600 'https://archive.mozilla.org/pub/firefox/releases/161.0/mac/en-US/Firefox%20161.0.dmg' -o firefox.dmg
           echo '18f398ada9ba9faa5458dc01c2a68fc7df35517283be2e7a421a0867c5f47f83  firefox.dmg' | sha256sum -c -
-          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" YUNX_BIN=/tmp/candidate-exact/bin YUNX_OUT="$LOGDIR" YUNX_FIREFOX="$PWD/firefox.dmg" DISPLAY=:97
+          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" LINOSX_BIN=/tmp/candidate-exact/bin LINOSX_OUT="$LOGDIR" LINOSX_FIREFOX="$PWD/firefox.dmg" DISPLAY=:97
           mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
-          "$YUNX_BIN/yunx" --version > "$LOGDIR/version.txt" 2>&1
+          "$LINOSX_BIN/linosx" --version > "$LOGDIR/version.txt" 2>&1
           Xvfb :97 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
           wm= broker=
           trap 'kill "$xv" "$wm" "$broker" 2>/dev/null || :' EXIT
           for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
           openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
           for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id' && break; sleep .05; done
-          "$YUNX_BIN/yunxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
+          "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
           cd /tmp/replay-source
           tier1=0; firefox=0
-          python -uIB tests/tier1.py "$YUNX_BIN/yunx" "$LOGDIR" /tmp/candidate-work/tier1 > "$LOGDIR/tier1.txt" 2>&1 || tier1=$?
+          python -uIB tests/tier1.py "$LINOSX_BIN/linosx" "$LOGDIR" /tmp/candidate-work/tier1 > "$LOGDIR/tier1.txt" 2>&1 || tier1=$?
           python -uIB tests/firefox_gui.py > "$LOGDIR/firefox-test.txt" 2>&1 || firefox=$?
           printf 'tier1_exit=%s\nfirefox_exit=%s\n' "$tier1" "$firefox" > "$LOGDIR/status.txt"
           test "$tier1" = 0 && test "$firefox" = 0
           SCRIPT
-          runuser -u yunxtest --preserve-environment -- bash /tmp/candidate-replay.sh > "$LOGDIR/replay.txt" 2>&1
+          runuser -u linosxtest --preserve-environment -- bash /tmp/candidate-replay.sh > "$LOGDIR/replay.txt" 2>&1
       - name: Upload replay evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -6,7 +6,7 @@
   "stopped": null,
   "bundle": {
     "CFBundleExecutable": "CocoaProbe",
-    "CFBundleIdentifier": "org.yunx.conformance.cocoa",
+    "CFBundleIdentifier": "org.linosx.conformance.cocoa",
     "CFBundleShortVersionString": null,
     "LSMinimumSystemVersion": null,
     "NSHighResolutionCapable": null,

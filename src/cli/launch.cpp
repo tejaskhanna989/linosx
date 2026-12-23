@@ -1,4 +1,4 @@
-#include "yunx/session.hpp"
+#include "linosx/session.hpp"
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -15,9 +15,9 @@ int main(int argc, char **argv) {
     auto dir = fs::canonical("/proc/self/exe").parent_path();
     auto service = dir / "runtime/run.py";
     if (!fs::is_regular_file(service))
-      service = dir / "../share/yunx/runtime/run.py";
+      service = dir / "../share/linosx/runtime/run.py";
     if (!fs::is_regular_file(service))
-      throw std::runtime_error("Missing YunX runtime next to installation");
+      throw std::runtime_error("Missing LinOSX runtime next to installation");
     auto script = fs::canonical(service).string();
     const bool help = argc > 1 && (std::string_view(argv[1]) == "--help" ||
                                    std::string_view(argv[1]) == "-h" ||
@@ -25,11 +25,11 @@ int main(int argc, char **argv) {
     if (!help) {
       yx::private_dir(yx::runtime() / "mounts");
       auto pf = yx::prefix();
-      setenv("YUNX_PREFIX", pf.c_str(), 1);
+      setenv("LINOSX_PREFIX", pf.c_str(), 1);
     }
-    setenv("YUNX_BINDIR", dir.c_str(), 1);
+    setenv("LINOSX_BINDIR", dir.c_str(), 1);
     std::vector<std::string> args = {"/usr/bin/python3", "-IB", script};
-#ifdef YUNX_MOUNT
+#ifdef LINOSX_MOUNT
     args.push_back("--extract-only");
 #endif
     for (int i = 1; i < argc; ++i)
@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
     perror("python3");
     return 70;
   } catch (const std::exception &e) {
-    fprintf(stderr, "YunX: %s\n", e.what());
+    fprintf(stderr, "LinOSX: %s\n", e.what());
     return 69;
   }
 }

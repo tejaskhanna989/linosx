@@ -182,7 +182,7 @@ int inspect(const char *p) {
     puts(s.c_str());
     return 0;
   } catch (const std::exception &e) {
-    fprintf(stderr, "yunx-loader: %s\n", e.what());
+    fprintf(stderr, "linosx-loader: %s\n", e.what());
     return 69;
   }
 }
@@ -211,7 +211,7 @@ int cache_info(const char *p) {
            num);
     return 0;
   } catch (const std::exception &e) {
-    fprintf(stderr, "yunx-loader: %s\n", e.what());
+    fprintf(stderr, "linosx-loader: %s\n", e.what());
     return 69;
   }
 }

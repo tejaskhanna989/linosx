@@ -5,10 +5,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from snap import frame
 from wm_control import close
 
-out = Path(os.environ["YUNX_OUT"])
+out = Path(os.environ["LINOSX_OUT"])
 report = out / "resize-runtime.json"
 x = lambda *a: sp.run(["xdotool", *map(str, a)], text=True, capture_output=True, timeout=3).stdout.strip()
-p = sp.Popen([Path(os.environ["YUNX_BIN"]) / "yunx", Path(os.environ["YUNX_RESIZE_APP"]), "--report", report])
+p = sp.Popen([Path(os.environ["LINOSX_BIN"]) / "linosx", Path(os.environ["LINOSX_RESIZE_APP"]), "--report", report])
 
 def wait(fn):
     for _ in range(300):

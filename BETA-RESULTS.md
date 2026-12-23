@@ -1,4 +1,4 @@
-# YunX 0.1.1 BETA — partial engineering results
+# LinOSX 0.1.1 BETA — partial engineering results
 
 This is **not a release candidate**. Results below concern commit [0f35cb1](https://github.com/tejaskhanna989/yunex-linux/commit/0f35cb13016cccd9508fba58cd586151d8b3ed90) and [GitHub Actions run 46732221939](https://github.com/tejaskhanna989/yunex-linux/actions/runs/46732221939). Full transcripts, fixture and publisher screenshots, input hashes, reports and journal partitions are run artifacts. The complete workflow failed because the unchanged Firefox browser gate and independent baseline Firefox control failed; this is separate from CTest.
 

@@ -193,7 +193,7 @@ int main(int argc, char **argv) {
     return 36;
   if (close(a) || close(other) || close(alias))
     return 37;
-  void *log = os_log_create("org.yunx.test", "abi");
+  void *log = os_log_create("org.linosx.test", "abi");
   _os_log_impl(0, log, 0, "finished ABI checks", 0, 0);
   if (sandbox_init("unsupported", 0, 0) != -1 || *__error() != 45)
     return 38;

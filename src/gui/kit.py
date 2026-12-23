@@ -190,7 +190,7 @@ class Session(Objects):
             ):
                 w = self.new("NSWindow")
                 self.window(
-                    w, (0, 0, 440, 120), self.bundle.name + " — YunX partial interface"
+                    w, (0, 0, 440, 120), self.bundle.name + " — LinOSX partial interface"
                 )
                 self.obj[w].update(visible=True, recovery=True)
                 self.archive["recovery"] = True

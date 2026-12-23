@@ -36,7 +36,7 @@
         "mapped": true,
         "recovery": true,
         "guest_alert": false,
-        "title": "Bean \u2014 YunX partial interface",
+        "title": "Bean \u2014 LinOSX partial interface",
         "wm_class": "WM_CLASS(STRING) = \"!toplevel\", \"Bean\"",
         "owner_pid": "1633503",
         "elapsed": 0.506,

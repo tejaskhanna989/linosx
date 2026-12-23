@@ -7,14 +7,14 @@ from pathlib import Path as P
 sys.path.insert(0, str(P(__file__).resolve().parent))
 from snap import frame
 
-out = P(os.environ["YUNX_OUT"])
+out = P(os.environ["LINOSX_OUT"])
 r = out / "paper.json"
 x = lambda *a: sp.run(
     ["xdotool", *map(str, a)], text=True, capture_output=True, timeout=3
 ).stdout.strip()
 p = sp.Popen(
     [
-        P(os.environ["YUNX_BIN"]) / "yunx",
+        P(os.environ["LINOSX_BIN"]) / "linosx",
         P(__file__).parent / "fixtures/Paper.app",
         "--report",
         r,

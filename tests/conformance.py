@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
         HOME=str(home),
         XDG_RUNTIME_DIR=str(run),
         XDG_DATA_HOME=str(home / "data"),
-        YUNX_BINDIR=str(bindir),
+        LINOSX_BINDIR=str(bindir),
     )
     proc = None
     log = (d / "service.log").open("wb")
@@ -26,8 +26,8 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
 
     def daemon():
         global proc
-        proc = sp.Popen([bindir / "yunxd"], stderr=log)
-        p = run / "yunx/yunxd.sock"
+        proc = sp.Popen([bindir / "linosxd"], stderr=log)
+        p = run / "linosx/linosxd.sock"
         end = time.monotonic() + 4
         while not p.exists() and time.monotonic() < end:
             assert proc.poll() is None
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
         global seq
         seq += 1
         rep = d / f"{seq}.json"
-        a = [bindir / "yunx", "--report", rep, app]
+        a = [bindir / "linosx", "--report", rep, app]
         r = sp.run(
             a + (["--", *args] if args else []),
             preexec_fn=before_exec,
@@ -63,8 +63,8 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
         return v
 
     def proof(name, report):
-        if "YUNX_CTEST_PROOFS" in os.environ:
-            dest = P(os.environ["YUNX_CTEST_PROOFS"]) / (
+        if "LINOSX_CTEST_PROOFS" in os.environ:
+            dest = P(os.environ["LINOSX_CTEST_PROOFS"]) / (
                 "cocoa-probe-" + name + ".json"
             )
             with dest.open("x") as f:
@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
                 r["darwin_traps"] == {"2:20": 1, "2:6": 1, "1:89": 1}
                 and r["stack_pool"]["reclaimed"] == 13
                 and not r["stack_pool"]["capacity_failures"]
-                and "finished ABI checks" in (run / "yunx/runtime.log").read_text()
+                and "finished ABI checks" in (run / "linosx/runtime.log").read_text()
                 and r["kevents"]["delivered"] == 3
                 and r["ulocks"] == {"waits": 2, "timed_out": 1, "woken": 1}
             )
@@ -142,11 +142,11 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             ):
                 app = P(
                     sp.check_output(
-                        [bindir / "yunx-mount", f], text=True, timeout=30
+                        [bindir / "linosx-mount", f], text=True, timeout=30
                     ).strip()
                 )
                 digest = hashlib.sha256(f.read_bytes()).hexdigest()
-                assert app.is_relative_to(run / "yunx/mounts" / digest)
+                assert app.is_relative_to(run / "linosx/mounts" / digest)
                 files = {
                     str(q.relative_to(app)): hashlib.sha256(q.read_bytes()).hexdigest()
                     for q in app.rglob("*")
@@ -200,11 +200,11 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
                 print(suffix, r["modules"][0]["fixup_slots"], r["missing_first_use"])
             logrows = [
                 json.loads(line)
-                for line in (run / "yunx/missing_symbols.log").read_text().splitlines()
+                for line in (run / "linosx/missing_symbols.log").read_text().splitlines()
             ]
             assert logrows == [
-                ["/usr/lib/libYunXProbe.dylib", s]
-                for s in ("_yunx_unprovided_integer", "_yunx_missing_cell")
+                ["/usr/lib/libLinOSXProbe.dylib", s]
+                for s in ("_linosx_unprovided_integer", "_linosx_missing_cell")
             ]
             r = launch(fix / "BridgeChained.app", "process")
             assert r["task_port_operations"]["rights_received"] == 2
@@ -257,7 +257,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
                 row,
             )
         elif mode == "metal":
-            os.environ["YUNX_METAL_BACKEND"] = "cpu"
+            os.environ["LINOSX_METAL_BACKEND"] = "cpu"
             app = fix / "HeavyProbe.app"
             j = launch(app, "metal")
             proof("metal-commands", j)
@@ -273,7 +273,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             )
             report = d / "unfinished.json"
             rc = sp.run(
-                [bindir / "yunx", "--report", report, app, "--", "z"], timeout=12
+                [bindir / "linosx", "--report", report, app, "--", "z"], timeout=12
             ).returncode
             assert (
                 rc == 69
@@ -309,7 +309,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             # worker restart, and executable shared mappings remain forbidden.
             import fcntl
             from native import Space, NativeError
-            fd = os.memfd_create("yunx-test-shared", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+            fd = os.memfd_create("linosx-test-shared", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
             os.ftruncate(fd, 4096)
             fcntl.fcntl(fd, fcntl.F_ADD_SEALS, fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK)
             a, b = Space(), Space()
@@ -436,7 +436,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             proof("virtual-reserve", v)
             guard = d / "no-access.json"
             rc = sp.run(
-                [bindir / "yunx", "--report", guard, app, "--", "Vn"], timeout=12
+                [bindir / "linosx", "--report", guard, app, "--", "Vn"], timeout=12
             ).returncode
             j = json.loads(guard.read_bytes())
             vm = j["anonymous_vm"]
@@ -463,12 +463,12 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             proof("virtual-refusal", v)
             proof(
                 "finite-dispatch",
-                launch(app, "L", env={**os.environ, "YUNX_CALL_BUDGET": "5000"}),
+                launch(app, "L", env={**os.environ, "LINOSX_CALL_BUDGET": "5000"}),
             )
             cut = d / "cut.json"
             rc = sp.run(
-                [bindir / "yunx", "--report", cut, app, "--", "L"],
-                env={**os.environ, "YUNX_CALL_BUDGET": "1024"},
+                [bindir / "linosx", "--report", cut, app, "--", "L"],
+                env={**os.environ, "LINOSX_CALL_BUDGET": "1024"},
                 timeout=10,
             ).returncode
             j = json.loads(cut.read_bytes())
@@ -485,7 +485,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
                 and tail["top"][0]["hits"] == 256
             )
             proof("dispatch-cutoff", j)
-            faults = run / "yunx/write_faults.jsonl"
+            faults = run / "linosx/write_faults.jsonl"
             assert not faults.exists()
             for arg, why in [
                 ("Sn", "Uninitialized, foreign or mismatched"),
@@ -507,7 +507,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             ]:
                 report = d / (arg + ".json")
                 process = sp.run(
-                    [bindir / "yunx", "--report", report, app, "--", arg], timeout=12
+                    [bindir / "linosx", "--report", report, app, "--", arg], timeout=12
                 )
                 j = json.loads(report.read_text())
                 assert (
@@ -527,7 +527,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             ):
                 path = d / (arg + ".json")
                 rc = sp.run(
-                    [bindir / "yunx", "--report", path, app, "--", arg], timeout=12
+                    [bindir / "linosx", "--report", path, app, "--", arg], timeout=12
                 ).returncode
                 j = json.loads(path.read_bytes())
                 proof("write-" + arg, j)
@@ -712,12 +712,12 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             assert abi_report["mapped_arc"]["release"] == 1
             for arg, reason in (("j", "Invalid jump buffer"), ("x", "Cross-thread longjmp"), ("t", "Invalid std::thread detach"), ("c", "Unsupported mutable CF dictionary"), ("f", "Unsupported CoreText UI font"), ("w", "Wide string assignment budget"), ("v", "Invalid C string pointer"), ("b", "Unsupported RGB bitmap format or stride"), ("z", "Invalid guest memory"), ("h", "Unsupported C++ dynamic cast hierarchy"), ("q", "Bad destructor registration"), ("y", "Wide string erase position"), ("n", "Invalid CF string normalization"), ("g", "Invalid wide string growth"), ("p", "Pixel surface budget")):
                 negative = d / ("abi-jump-invalid-" + arg + ".json")
-                proc_negative = sp.run([bindir / "yunx", "--report", negative, abi_probe, "--", arg], timeout=15)
+                proc_negative = sp.run([bindir / "linosx", "--report", negative, abi_probe, "--", arg], timeout=15)
                 result = json.loads(negative.read_text())
                 assert proc_negative.returncode == 69 and reason in result["stopped"]
             for arg in ("r", "d"):
                 negative = d / ("abi-invalid-" + arg + ".json")
-                proc_negative = sp.run([bindir / "yunx", "--report", negative, abi_probe, "--", arg], timeout=15)
+                proc_negative = sp.run([bindir / "linosx", "--report", negative, abi_probe, "--", arg], timeout=15)
                 result = json.loads(negative.read_text())
                 assert proc_negative.returncode == 69 and "Unmodeled Objective-C receiver" in result["stopped"]
             from launch_contract import check as launch_contract
@@ -763,7 +763,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             rows = r["objective_c"]["selector_defaults"]
             lines = [
                 json.loads(line)
-                for line in (run / "yunx/missing_symbols.log").read_text().splitlines()
+                for line in (run / "linosx/missing_symbols.log").read_text().splitlines()
             ]
             assert len(rows) == 7 and lines == [
                 [q["library"], q["symbol"]] for q in rows
@@ -792,9 +792,9 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
 
             c = Client()
             assert (
-                rpc(c, LIFE, "join", domain="org.yunx.observer")["pid"] == os.getpid()
+                rpc(c, LIFE, "join", domain="org.linosx.observer")["pid"] == os.getpid()
             )
-            token = rpc(c, NOTIFY, "register", name="org.yunx.changed")["token"]
+            token = rpc(c, NOTIFY, "register", name="org.linosx.changed")["token"]
             assert (
                 rpc(c, NOTIFY, "check", token=token)["changed"] == 1
                 and rpc(c, NOTIFY, "check", token=token)["changed"] == 0
@@ -808,7 +808,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             for svc in ("com.apple.securityd", "com.apple.syspolicyd"):
                 assert rpc(c, svc, "evaluate")["code"] == 45
             assert rpc(c, NOTIFY, "cancel", token=token)["code"] == 0
-            service = "org.yunx.distributed-notifications"
+            service = "org.linosx.distributed-notifications"
             r = launch(fix / "CocoaProbe.app", "receive", secrets.token_hex(20))
             proof("distributed", r)
             z = r["distributed_notifications"]
@@ -824,7 +824,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
             assert subscriber != publisher
             broker = (d / "service.log").read_text()
             assert all(
-                f"yunxd pid={pid} dictionary={service} operation={op} status=0"
+                f"linosxd pid={pid} dictionary={service} operation={op} status=0"
                 in broker
                 for pid, op in (
                     (subscriber, "subscribe"),
@@ -843,7 +843,7 @@ with tempfile.TemporaryDirectory(prefix="yx-test-") as tmp:
                 "nested plist nonce, string sender, suspension/drop/coalescing/hold/immediate, queued cancellation and local-center isolation checked inside guest code.",
             )
             other = Client()
-            assert rpc(other, LIFE, "join", domain="org.yunx.publisher")["code"] == 0
+            assert rpc(other, LIFE, "join", domain="org.linosx.publisher")["code"] == 0
             token = rpc(c, service, "subscribe", name="bounded", behavior=3)["token"]
             assert rpc(other, service, "cancel", token=token)["code"] == 2
             put = lambda: rpc(other, service, "post", name="bounded", immediate=0)[

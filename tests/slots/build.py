@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory() as d:
         dict(
             CFBundlePackageType="APPL",
             CFBundleExecutable="SlotProbe",
-            CFBundleIdentifier="org.yunx.slot-probe",
+            CFBundleIdentifier="org.linosx.slot-probe",
         ),
         fmt=plistlib.FMT_BINARY,
     )

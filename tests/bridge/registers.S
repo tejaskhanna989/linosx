@@ -12,7 +12,7 @@ _check_registers:
     movq $92,%r11
     movq %r11,%xmm0
     stc
-    callq _yunx_unprovided_integer
+    callq _linosx_unprovided_integer
     jnc Lbad
     testq %rax,%rax
     jne Lbad

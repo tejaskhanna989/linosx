@@ -6,7 +6,7 @@ from pathlib import Path
 
 def exercise(fix, bindir, run, tmp, launch, proof):
     app = fix / "SlotProbe.app"
-    journal = run / "yunx/missing_symbols.log"
+    journal = run / "linosx/missing_symbols.log"
     prev = journal.read_bytes() if journal.exists() else b""
     v = launch(app, "ok")
     a = v["abi_progress"]
@@ -28,7 +28,7 @@ def exercise(fix, bindir, run, tmp, launch, proof):
     assert any(
         r["handle"] == "0x0" and not r["enabled"] for r in a["os_log"]["samples"]
     )
-    log = (run / "yunx/runtime.log").read_text()
+    log = (run / "linosx/runtime.log").read_text()
     assert "guest default %{private}s" in log and "private value" not in log
     blk = a["blocks"]
     assert blk["counts"] == {"global block copy": 2} and all(
@@ -57,7 +57,7 @@ def exercise(fix, bindir, run, tmp, launch, proof):
     ]:
         dest = tmp / ("slots-" + mode + ".json")
         rc = sp.run(
-            [bindir / "yunx", "--report", dest, app, "--", mode], timeout=12
+            [bindir / "linosx", "--report", dest, app, "--", mode], timeout=12
         ).returncode
         j = json.loads(dest.read_bytes())
         assert rc == 69 and reason in j["stopped"]
@@ -95,7 +95,7 @@ def exercise(fix, bindir, run, tmp, launch, proof):
     assert found == 1
     exe.write_bytes(b)
     dest = tmp / "bad-constructor.json"
-    rc = sp.run([bindir / "yunx", "--report", dest, bad], timeout=12).returncode
+    rc = sp.run([bindir / "linosx", "--report", dest, bad], timeout=12).returncode
     j = json.loads(dest.read_bytes())
     assert rc == 69 and "Initializer/finalizer outside module code" in j["stopped"]
     negative["nonzero_constructor"] = j["stopped"]

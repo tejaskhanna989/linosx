@@ -218,7 +218,7 @@ static id nonce;
 static int held, coalesced, urgents, wrong;
 static int payload(NSNotification *n) {
   id parts = [[n userInfo] objectForKey:@"payload"];
-  if (![[n name] isEqualToString:@"org.yunx.values"] ||
+  if (![[n name] isEqualToString:@"org.linosx.values"] ||
       ![[n object] isEqualToString:@"publisher"] ||
       ![[parts objectAtIndex:0] isEqualToString:nonce])
     return 9;
@@ -251,12 +251,12 @@ static int broadcast(const char *arg) {
   id value = [NSString stringWithUTF8String:arg];
   for (int i = 1; i <= 2; i++) {
     id info = @{@"payload" : @[ value, i == 1 ? @"1" : @"2" ]};
-    [d postNotificationName:@"org.yunx.values"
+    [d postNotificationName:@"org.linosx.values"
                      object:@"publisher"
                    userInfo:info];
   }
-  [d postNotificationName:@"org.yunx.values" object:@"other" userInfo:0];
-  [d postNotificationName:@"org.yunx.removed" object:0 userInfo:0];
+  [d postNotificationName:@"org.linosx.values" object:@"other" userInfo:0];
+  [d postNotificationName:@"org.linosx.removed" object:0 userInfo:0];
   return 0;
 }
 static int receive(char *exe, char *arg) {
@@ -266,7 +266,7 @@ static int receive(char *exe, char *arg) {
   if (!d || d == l || d != [NSDistributedNotificationCenter defaultCenter] ||
       object_getClass(d) != objc_getClass("NSDistributedNotificationCenter"))
     return 41;
-  id n = @"org.yunx.values", o = @"publisher", t = [Listener new],
+  id n = @"org.linosx.values", o = @"publisher", t = [Listener new],
      other = [Listener new];
   nonce = [NSString stringWithUTF8String:arg];
   [d addObserver:t selector:@selector(coalesce:) name:n object:o];
@@ -287,7 +287,7 @@ static int receive(char *exe, char *arg) {
       suspensionBehavior:4];
   [d addObserver:t
         selector:@selector(wrong:)
-            name:@"org.yunx.removed"
+            name:@"org.linosx.removed"
           object:0];
   [d addObserver:other selector:@selector(wrong:) name:0 object:0];
   [l addObserver:t selector:@selector(wrong:) name:n object:0];
@@ -297,7 +297,7 @@ static int receive(char *exe, char *arg) {
   if (posix_spawn(&pid, exe, 0, 0, argv, env) || waitpid(pid, &st, 0) != pid ||
       st != 0)
     return 42;
-  [d removeObserver:t name:@"org.yunx.removed" object:0];
+  [d removeObserver:t name:@"org.linosx.removed" object:0];
   [d removeObserver:other];
   for (int i = 0; i < 6; i++)
     CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, 1);

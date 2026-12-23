@@ -1,8 +1,8 @@
 #include "cert.h"
 typedef void *Ref;typedef unsigned U;typedef unsigned char B;typedef long L;
-extern int check_registers(void),yunx_never_called(void);extern const void *yunx_missing_cell;
+extern int check_registers(void),linosx_never_called(void);extern const void *linosx_missing_cell;
 extern Ref CFDataCreate(Ref,const void*,L),SecCertificateCreateWithData(Ref,Ref);
-volatile void *unused_fn=(void*)&yunx_never_called;
+volatile void *unused_fn=(void*)&linosx_never_called;
 extern Ref SCNetworkReachabilityCreateWithAddress(Ref,const void*),SCNetworkReachabilityCreateWithName(Ref,const char*),CFRunLoopGetCurrent(void),CFRetain(Ref),SecPolicyCreateBasicX509(void);
 extern int CFRunLoopRunInMode(Ref,double,B);extern B SCNetworkReachabilityGetFlags(Ref,U*),SCNetworkReachabilitySetCallback(Ref,void(*)(Ref,U,void*),void*),SCNetworkReachabilityScheduleWithRunLoop(Ref,Ref,Ref),SCNetworkReachabilityUnscheduleFromRunLoop(Ref,Ref,Ref),SecTrustEvaluateWithError(Ref,Ref*);
 extern int SecItemCopyMatching(Ref,Ref*),SecKeychainCopyDefault(Ref*),SecCodeCopySelf(U,Ref*),SecCodeCheckValidity(Ref,U,Ref),SecTrustCreateWithCertificates(Ref,Ref,Ref*);extern long CFErrorGetCode(Ref);
@@ -22,7 +22,7 @@ static int machinery(void){unsigned dst=0,reply=0,extra=0;int fds[2],status=-1,p
  U ans[7]={18,28,got[2],0,0,350,0xbeef};if(mach_msg_send(ans))return 27;char c=0;if(read(fds[0],&c,1)!=1||c!='K'||waitpid(sub,&status,0)!=sub||status!=(37<<8)||private_value!=137)return 28;close(fds[0]);
  sub=fork();if(sub<0)return 29;if(!sub){__builtin_trap();_exit(91);}if(waitpid(sub,&status,0)!=sub||status!=(125<<8))return 30;
  return 0;}
-int main(int argc,char**argv){if(argc>1 && argv[1][0]=='p')return machinery();if(check_registers()||check_registers()||yunx_missing_cell)return 1;
+int main(int argc,char**argv){if(argc>1 && argv[1][0]=='p')return machinery();if(check_registers()||check_registers()||linosx_missing_cell)return 1;
  B addr[16]={16,2};Ref a=SCNetworkReachabilityCreateWithAddress(0,addr),b=SCNetworkReachabilityCreateWithName(0,"localhost");if(!a||!b)return 2;U flags=0;Ref loop=CFRunLoopGetCurrent();struct{long vers;void* i,*retain,*release,*desc;}ctx={0,&notified,0,0,0};if(!SCNetworkReachabilityGetFlags(a,&flags)||flags!=2||!SCNetworkReachabilitySetCallback(b,cb,&ctx)||!SCNetworkReachabilityScheduleWithRunLoop(b,loop,kCFRunLoopDefaultMode)||CFRunLoopRunInMode(kCFRunLoopDefaultMode,0.0,1)!=4||notified!=1||!SCNetworkReachabilityUnscheduleFromRunLoop(b,loop,kCFRunLoopDefaultMode))return 3;
  Ref chain=0,code=0,match=(Ref)1,err=0; if(SecKeychainCopyDefault(&chain)||!chain||CFRetain(chain)!=chain||!SecItemCopyMatching(chain,&match)||match||SecCodeCopySelf(0,&code)||!code||!SecCodeCheckValidity(code,0,0))return 4;
  Ref data=CFDataCreate(0,fixture_der,sizeof(fixture_der)),cert=SecCertificateCreateWithData(0,data),policy=SecPolicyCreateBasicX509(),trust=0;

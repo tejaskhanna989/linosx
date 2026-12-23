@@ -6,7 +6,7 @@
   "stopped": "Guest stopped at 0x100000cf7: Native guest write fault at 0x510002000",
   "bundle": {
     "CFBundleExecutable": "SlotProbe",
-    "CFBundleIdentifier": "org.yunx.slot-probe",
+    "CFBundleIdentifier": "org.linosx.slot-probe",
     "CFBundleShortVersionString": null,
     "LSMinimumSystemVersion": null,
     "NSHighResolutionCapable": null,

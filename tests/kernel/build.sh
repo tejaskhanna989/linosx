@@ -15,5 +15,5 @@ YAML
 "${LD_MAC:-ld64.lld}" -arch x86_64 -platform_version macos 12.0 12.0 -no_uuid -fixup_chains probe.o sys.tbd -o "$bin/Probe"
 python3 - "$bin/../Info.plist" <<'PY'
 import plistlib,sys
-with open(sys.argv[1],'wb') as f:plistlib.dump(dict(CFBundlePackageType='APPL',CFBundleExecutable='Probe',CFBundleIdentifier='org.yunx.probe',LSMinimumSystemVersion='12.0'),f)
+with open(sys.argv[1],'wb') as f:plistlib.dump(dict(CFBundlePackageType='APPL',CFBundleExecutable='Probe',CFBundleIdentifier='org.linosx.probe',LSMinimumSystemVersion='12.0'),f)
 PY

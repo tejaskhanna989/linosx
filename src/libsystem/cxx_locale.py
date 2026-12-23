@@ -18,7 +18,7 @@ def install(k):
     c.pq(facet, table)
     def unsupported(*_):
         need(False, "Unsupported C locale facet virtual method")
-    trap = "yunx unsupported libc++ ctype virtual method"
+    trap = "linosx unsupported libc++ ctype virtual method"
     k.binds[trap] = unsupported
     for i in range(10):
         c.pq(table + 8 * i, c.gate(trap))
@@ -28,7 +28,7 @@ def install(k):
         need(obj == facet, "Invalid C locale facet")
         return ch & 255
 
-    name = "yunx libc++ ctype<char> widen"
+    name = "linosx libc++ ctype<char> widen"
     k.binds[name] = widen
     c.pq(table + 56, c.gate(name))
 
@@ -130,8 +130,8 @@ def install(k):
     stream_table = c.alloc(16 + 14 * 8)
     for i in range(14):
         c.pq(stream_table + 16 + i * 8, c.gate(trap))
-    stream_xsput = "yunx libc++ streambuf xsputn"
-    stream_overflow = "yunx libc++ streambuf overflow"
+    stream_xsput = "linosx libc++ streambuf xsputn"
+    stream_overflow = "linosx libc++ streambuf overflow"
     k.binds[stream_xsput] = xsputn
     k.binds[stream_overflow] = base_overflow
     c.pq(stream_table + 16 + 12 * 8, c.gate(stream_xsput))

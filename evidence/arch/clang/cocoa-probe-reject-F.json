@@ -6,7 +6,7 @@
   "stopped": "Unmodeled Objective-C receiver 0x40000d740",
   "bundle": {
     "CFBundleExecutable": "SlotProbe",
-    "CFBundleIdentifier": "org.yunx.slot-probe",
+    "CFBundleIdentifier": "org.linosx.slot-probe",
     "CFBundleShortVersionString": null,
     "LSMinimumSystemVersion": null,
     "NSHighResolutionCapable": null,

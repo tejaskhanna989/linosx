@@ -1,4 +1,4 @@
-// Native Intel instruction runner for a single YunX guest. No attach-to-PID
+// Native Intel instruction runner for a single LinOSX guest. No attach-to-PID
 // interface. Only the runner maps executable guest memory. Its supervisor owns
 // the memory file, handles GUI/IO and never executes application instructions.
 #include "vector_frame.hpp"

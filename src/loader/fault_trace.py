@@ -26,7 +26,7 @@ def append_event(row):
     raw = (json.dumps(row, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
     if len(raw) > 96 << 10:
         return "record limit"
-    path = Path(os.environ["XDG_RUNTIME_DIR"]) / "yunx" / "write_faults.jsonl"
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / "linosx" / "write_faults.jsonl"
     fd = os.open(
         path,
         os.O_WRONLY

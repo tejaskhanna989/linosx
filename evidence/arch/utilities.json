@@ -42,7 +42,7 @@
         "mapped": true,
         "recovery": true,
         "guest_alert": false,
-        "title": "Bean \u2014 YunX partial interface",
+        "title": "Bean \u2014 LinOSX partial interface",
         "wm_class": "WM_CLASS(STRING) = \"!toplevel\", \"Bean\"",
         "owner_pid": "1633503",
         "elapsed": 0.506,
@@ -151,7 +151,7 @@
         "recovery": false,
         "guest_alert": true,
         "title": "Sloth \u2014 Alert",
-        "wm_class": "WM_CLASS(STRING) = \"!toplevel2\", \"YunXAlert\"",
+        "wm_class": "WM_CLASS(STRING) = \"!toplevel2\", \"LinOSXAlert\"",
         "owner_pid": "1634721",
         "elapsed": 0.484,
         "shim_menu": false

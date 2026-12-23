@@ -19,5 +19,5 @@ common=(-arch x86_64 -platform_version macos 12.0 12.0 -fixup_chains -no_uuid)
 "$ld" "${common[@]}" -rpath @executable_path -L"$bin" main.o "$bin/libFront.dylib" System.tbd -o "$bin/Compute"
 python3 - "$bin/../Info.plist" <<'PY'
 import sys,plistlib
-with open(sys.argv[1],'wb') as f:plistlib.dump(dict(CFBundleExecutable='Compute',CFBundlePackageType='APPL',CFBundleIdentifier='org.yunx.test.chains',LSMinimumSystemVersion='12.0',NSHighResolutionCapable=False),f,fmt=plistlib.FMT_BINARY)
+with open(sys.argv[1],'wb') as f:plistlib.dump(dict(CFBundleExecutable='Compute',CFBundlePackageType='APPL',CFBundleIdentifier='org.linosx.test.chains',LSMinimumSystemVersion='12.0',NSHighResolutionCapable=False),f,fmt=plistlib.FMT_BINARY)
 PY

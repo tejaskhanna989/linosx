@@ -63,7 +63,7 @@ class Services:
         self.client = k.ports.client
         self.endpoints = {}
         self.calls = {}
-        self.domain = k.g.b.info.get("CFBundleIdentifier") or "org.yunx.unnamed"
+        self.domain = k.g.b.info.get("CFBundleIdentifier") or "org.linosx.unnamed"
         r = self.rpc(LIFE, "join", domain=self.domain)
         need(r.get("pid") == os.getpid(), "Session peer identity mismatch")
         for n in ("register_check", "check", "cancel", "post"):
@@ -118,14 +118,14 @@ class Services:
                 domain == "com.apple.universalaccess"
                 and host == "any" and not suite
                 and key == "reduceTransparency"
-                and "YUNX_PREFIX" in os.environ
+                and "LINOSX_PREFIX" in os.environ
             ):
                 import stat
                 from pathlib import Path
 
                 try:
                     fd = os.open(
-                        Path(os.environ["YUNX_PREFIX"])
+                        Path(os.environ["LINOSX_PREFIX"])
                         / "Library/Preferences/com.apple.universalaccess.plist",
                         os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
                     )

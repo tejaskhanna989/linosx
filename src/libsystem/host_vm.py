@@ -65,6 +65,6 @@ def size_kib():
     try:
         with open("/proc/self/statm") as f:
             v, r, *_ = map(int, f.read().split())
-        return v * 4, r * 4  # YunX requires 4096-byte pages on Intel Linux
+        return v * 4, r * 4  # LinOSX requires 4096-byte pages on Intel Linux
     except (ValueError, OSError):
         return None

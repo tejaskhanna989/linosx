@@ -1,5 +1,5 @@
 {
-  "product": "YunX",
+  "product": "LinOSX",
   "version": "0.10.0",
   "target": "x86-64 Arch Linux / X11",
   "environment": "Arch userspace, uid 1000; Linux 6.1.189+; Xvfb/Openbox with Mesa llvmpipe. No physical GPU verified.",
@@ -52,11 +52,11 @@
       "stop": null,
       "prior_windows": [
         "Bean — Application menu",
-        "Bean — YunX partial interface"
+        "Bean — LinOSX partial interface"
       ],
       "window_titles": [
         "Bean — Application menu",
-        "Bean — YunX partial interface"
+        "Bean — LinOSX partial interface"
       ],
       "specific_090_stop_cleared": null
     },

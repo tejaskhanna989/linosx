@@ -465,7 +465,7 @@ class Views:
                 16,
                 24,
                 anchor="nw",
-                text="YunX could read only part of the interface.\nThis recovery window is not an application document.",
+                text="LinOSX could read only part of the interface.\nThis recovery window is not an application document.",
                 fill="white",
                 font=("TkDefaultFont", 12),
             )
@@ -499,7 +499,7 @@ class Views:
             w = self.o.create(self.o.names["NSWindow"])
             self.create_window(w, (0, 0, 460, 108), 15, 2)
             self.o.obj[w].update(
-                title=self.g.b.name + " — YunX partial interface", recovery=True
+                title=self.g.b.name + " — LinOSX partial interface", recovery=True
             )
             self.archive["recovery"] = True
             self.front(w)

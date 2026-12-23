@@ -31,7 +31,7 @@ def attach(g, m):
         and sha(ref)
         == "ae4fe97ebde53e80ff7ffcaf178b239eb1619de5a44c4a95c12c678195b05106"
     )
-    dest = Path(os.environ["YUNX_FRAME_TRACE"])
+    dest = Path(os.environ["LINOSX_FRAME_TRACE"])
     emit = lambda row: append(dest, row)
     sites = {
         0x21EFC14: ("inflate-call", 0xE8),

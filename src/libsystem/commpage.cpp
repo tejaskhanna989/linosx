@@ -1,5 +1,5 @@
 // Public ABI offsets: xnu-8020.140.41/osfmk/i386/cpu_capabilities.h.
-// Data, not Apple code. Restrict advertised SIMD to the state YunX preserves.
+// Data, not Apple code. Restrict advertised SIMD to the state LinOSX preserves.
 #include <algorithm>
 #include <array>
 #include <bit>

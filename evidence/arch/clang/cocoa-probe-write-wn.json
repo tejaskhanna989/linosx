@@ -6,7 +6,7 @@
   "stopped": "Guest stopped at 0x1000043a4: Native guest write fault at 0x0",
   "bundle": {
     "CFBundleExecutable": "HeavyProbe",
-    "CFBundleIdentifier": "org.yunx.heavy.probe",
+    "CFBundleIdentifier": "org.linosx.heavy.probe",
     "CFBundleShortVersionString": null,
     "LSMinimumSystemVersion": null,
     "NSHighResolutionCapable": null,

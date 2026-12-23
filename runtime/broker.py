@@ -7,15 +7,15 @@ from pathlib import Path
 
 class Client:
     def __init__(self):
-        p = Path(os.environ["XDG_RUNTIME_DIR"]) / "yunx/yunxd.sock"
+        p = Path(os.environ["XDG_RUNTIME_DIR"]) / "linosx/linosxd.sock"
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self.s.settimeout(3)
         try:
             self.s.connect(str(p))
         except (FileNotFoundError, ConnectionRefusedError):
-            with (p.parent / "yunxd.log").open("ab") as log:
+            with (p.parent / "linosxd.log").open("ab") as log:
                 sp.Popen(
-                    [str(Path(os.environ["YUNX_BINDIR"]) / "yunxd"), "--idle-exit"],
+                    [str(Path(os.environ["LINOSX_BINDIR"]) / "linosxd"), "--idle-exit"],
                     stdin=sp.DEVNULL,
                     stdout=sp.DEVNULL,
                     stderr=log,
@@ -28,7 +28,7 @@ class Client:
                 except (ConnectionRefusedError, FileNotFoundError):
                     time.sleep(0.02)
             else:
-                raise OSError("Cannot connect to YunX session daemon")
+                raise OSError("Cannot connect to LinOSX session daemon")
         pid, uid, gid = struct.unpack(
             "3i", self.s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
         )

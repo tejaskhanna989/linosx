@@ -1,6 +1,6 @@
 // One per-login, in-memory bus. Lifetime and authority come from the joined,
 // credential-checked Unix connection, never a PID or an object in the packet.
-#include "yunx/distributed.hpp"
+#include "linosx/distributed.hpp"
 #include <algorithm>
 #include <vector>
 namespace yx::distributed {

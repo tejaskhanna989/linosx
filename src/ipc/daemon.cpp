@@ -1,9 +1,9 @@
 // Named endpoint directory. Rights are actual connected AF_UNIX datagram
-// descriptors, delivered via SCM_RIGHTS. The byte protocol is YunX's private
+// descriptors, delivered via SCM_RIGHTS. The byte protocol is LinOSX's private
 // transport, NOT an implementation of Apple's XPC serialization.
-#include "yunx/mach_service.hpp"
-#include "yunx/services.hpp"
-#include "yunx/session.hpp"
+#include "linosx/mach_service.hpp"
+#include "linosx/services.hpp"
+#include "linosx/session.hpp"
 #include <algorithm>
 #include <chrono>
 #include <csignal>
@@ -140,7 +140,7 @@ bool request(int c, const yx::mach::Directory &ports) {
   }
   for (int f : fds)
     close(f);
-  fprintf(stderr, "yunxd pid=%d op=%c name=%.*s result=%u transferred=%d\n",
+  fprintf(stderr, "linosxd pid=%d op=%c name=%.*s result=%u transferred=%d\n",
           int(peers[c]), ok ? op : '?', int(ok ? s.size() : 0), s.c_str(),
           status, int(pass >= 0));
   return reply(c, status, pass);
@@ -154,7 +154,7 @@ int main(int argc, char **argv) {
       return 64;
     umask(0077);
     auto d = yx::runtime();
-    auto path = d / "yunxd.sock";
+    auto path = d / "linosxd.sock";
     int lock = open((d / "daemon.lock").c_str(),
                     O_NOFOLLOW | O_CLOEXEC | O_RDWR | O_CREAT, 0600);
     if (lock < 0)
@@ -181,7 +181,7 @@ int main(int argc, char **argv) {
     signal(SIGTERM, done);
     signal(SIGINT, done);
     auto idle = std::chrono::steady_clock::now();
-    fprintf(stderr, "yunxd ready uid=%u socket=%s\n", getuid(), path.c_str());
+    fprintf(stderr, "linosxd ready uid=%u socket=%s\n", getuid(), path.c_str());
     yx::mach::Directory ports;
     while (!stop) {
       std::vector<pollfd> pf{{srv, POLLIN, 0}};
@@ -224,7 +224,7 @@ int main(int argc, char **argv) {
     close(lock);
     return 0;
   } catch (const std::exception &e) {
-    fprintf(stderr, "yunxd: %s\n", e.what());
+    fprintf(stderr, "linosxd: %s\n", e.what());
     return 69;
   }
 }

@@ -6,7 +6,7 @@
   "stopped": null,
   "bundle": {
     "CFBundleExecutable": "Paper",
-    "CFBundleIdentifier": "org.yunx.conformance.paper",
+    "CFBundleIdentifier": "org.linosx.conformance.paper",
     "CFBundleShortVersionString": null,
     "LSMinimumSystemVersion": null,
     "NSHighResolutionCapable": null,

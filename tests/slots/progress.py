@@ -60,7 +60,7 @@ def check(fix, bin, tmp, launch, proof):
     ]:
         dst = tmp / ("next-" + mode + ".json")
         rc = sp.run(
-            [bin / "yunx", "--report", dst, app, "--", mode],
+            [bin / "linosx", "--report", dst, app, "--", mode],
             timeout=12,
             capture_output=True,
         ).returncode

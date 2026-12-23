@@ -1574,12 +1574,12 @@ class ABI:
         }
         # Never pass an untrusted format string to host printf or dereference
         # a value in a private-format argument buffer; log a quoted template.
-        line = ("yunx os_log " + json.dumps(msg, ensure_ascii=True) + "\n").encode()
+        line = ("linosx os_log " + json.dumps(msg, ensure_ascii=True) + "\n").encode()
         if self.log_bytes + len(line) > 1 << 18:
             return
         self.log_bytes += len(line)
         os.write(2, line)
-        path = Path(os.environ["XDG_RUNTIME_DIR"]) / "yunx/runtime.log"
+        path = Path(os.environ["XDG_RUNTIME_DIR"]) / "linosx/runtime.log"
         fd = os.open(
             path,
             os.O_WRONLY
@@ -1606,7 +1606,7 @@ class ABI:
     def sys__sandbox_init(self, profile, flags, errbuf, *_):
         if errbuf:
             self.c.pq(errbuf, 0)
-        return self.fail(45)  # ENOTSUP: YunX does not implement Apple Seatbelt.
+        return self.fail(45)  # ENOTSUP: LinOSX does not implement Apple Seatbelt.
 
     def sys__sandbox_init_with_parameters(self, profile, flags, params, errbuf, *_):
         return self.sys__sandbox_init(profile, flags, errbuf)

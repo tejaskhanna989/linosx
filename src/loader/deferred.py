@@ -17,7 +17,7 @@ def record(lib, sym):
     line = (
         json.dumps([lib, sym], ensure_ascii=True, separators=(",", ":")) + "\n"
     ).encode()
-    directory = Path(os.environ["XDG_RUNTIME_DIR"]) / "yunx"
+    directory = Path(os.environ["XDG_RUNTIME_DIR"]) / "linosx"
     fd = os.open(
         directory / "missing_symbols.log",
         os.O_APPEND

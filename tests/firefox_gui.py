@@ -10,12 +10,12 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 sys.path.insert(0, str(P(__file__).resolve().parent))
 from snap import frame
 
-out = P(os.environ["YUNX_OUT"])
-journal = P(os.environ["XDG_RUNTIME_DIR"]) / "yunx/missing_symbols.log"
+out = P(os.environ["LINOSX_OUT"])
+journal = P(os.environ["XDG_RUNTIME_DIR"]) / "linosx/missing_symbols.log"
 before_bytes = journal.stat().st_size if journal.exists() else 0
 report = out / "firefox.json"
-ex = P(os.environ["YUNX_BIN"]) / "yunx"
-dmg = os.environ["YUNX_FIREFOX"]
+ex = P(os.environ["LINOSX_BIN"]) / "linosx"
+dmg = os.environ["LINOSX_FIREFOX"]
 token = secrets.token_hex(8)
 paths = ["/" + token + "/start", "/" + token + "/destination"]
 gets = []
@@ -206,13 +206,13 @@ try:
     reg = set(
         (int(a), b)
         for a, b in re.findall(
-            r"yunxd pid=(\d+) op=R name=(.*?) result=0 transferred=0", log
+            r"linosxd pid=(\d+) op=R name=(.*?) result=0 transferred=0", log
         )
     )
     look = set(
         (int(a), b)
         for a, b in re.findall(
-            r"yunxd pid=(\d+) op=L name=(.*?) result=0 transferred=1", log
+            r"linosxd pid=(\d+) op=L name=(.*?) result=0 transferred=1", log
         )
     )
     parent = v["host_supervisor_pid"]

@@ -8,11 +8,11 @@ sys.path.insert(0, str(P(__file__).resolve().parent))
 from snap import frame
 from wm_control import close
 
-out = P(os.environ["YUNX_OUT"])
+out = P(os.environ["LINOSX_OUT"])
 report = out / "surface-pipeline-runtime.json"
 p = sp.Popen(
     [
-        P(os.environ["YUNX_BIN"]) / "yunx",
+        P(os.environ["LINOSX_BIN"]) / "linosx",
         "--report",
         report,
         P(__file__).parent / "fixtures/HeavyProbe.app",
@@ -91,7 +91,7 @@ try:
     r = json.loads(report.read_text())
     g = r["surface_compositor"]
     m = r["metal"]
-    mode = os.environ.get("YUNX_EXPECT_PRESENT", "vulkan")
+    mode = os.environ.get("LINOSX_EXPECT_PRESENT", "vulkan")
     assert (
         m["command_commits"] == 5
         and m["buffer_copies"] == 1

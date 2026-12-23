@@ -12,7 +12,7 @@ class WSI:
         self.m = metal
         self.o = metal.o
         self.stats = metal.stats
-        self.mode = os.environ.get("YUNX_METAL_BACKEND", "auto")
+        self.mode = os.environ.get("LINOSX_METAL_BACKEND", "auto")
         self.plugin = None
         self.service = None
         self.loaded = self.driver_touched = False
@@ -29,7 +29,7 @@ class WSI:
             ):
                 return None
             try:
-                vk = C.CDLL(str(libdir / "libyunx-vulkan.so"))
+                vk = C.CDLL(str(libdir / "liblinosx-vulkan.so"))
                 ptr = C.c_void_p
                 vk.yx_vk_open.restype = ptr
                 vk.yx_vk_open.argtypes = [C.c_ulong, ptr, C.c_size_t]
@@ -77,7 +77,7 @@ class WSI:
             self.service = dev
             self.stats["device_probe"] = name
             return name.split(" | ")[0]
-        return "YunX portable IOSurface transfer device"
+        return "LinOSX portable IOSurface transfer device"
 
     def discard(self, p):
         ctx = self.sessions.pop(p, None)

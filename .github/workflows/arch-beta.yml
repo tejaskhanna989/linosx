@@ -23,14 +23,14 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/action-logs" /tmp/yunx-source /tmp/yunx-build /tmp/yunx-install
-          cp -a "$GITHUB_WORKSPACE/." /tmp/yunx-source/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/yunx-source /tmp/yunx-build /tmp/yunx-install "$GITHUB_WORKSPACE/action-logs"
+          mkdir -p "$GITHUB_WORKSPACE/action-logs" /tmp/linosx-source /tmp/linosx-build /tmp/linosx-install
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-source/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-source /tmp/linosx-build /tmp/linosx-install "$GITHUB_WORKSPACE/action-logs"
           export CC=$(if [ '${{ matrix.compiler }}' = gcc ]; then echo gcc; else echo clang; fi)
           export CXX=$(if [ '${{ matrix.compiler }}' = gcc ]; then echo g++; else echo clang++; fi)
           export LOGDIR="$GITHUB_WORKSPACE/action-logs"
-          runuser -u yunxtest --preserve-environment -- bash -c '
+          runuser -u linosxtest --preserve-environment -- bash -c '
             set -uo pipefail
             { cat /etc/arch-release; uname -a; id; pacman -Q; "$CC" --version; "$CXX" --version; } > "$LOGDIR/environment.txt" 2>&1
             # Acquire original test media and regenerate the historical LZFSE
@@ -38,20 +38,20 @@ jobs:
             # Edenwaith currently serves an incomplete TLS chain; the pinned
             # SHA-256, not TLS identity, authenticates these public bytes.
             {
-              curl -fkL --retry 2 --connect-timeout 20 https://www.edenwaith.com/downloads/edenmath.dmg -o /tmp/yunx-source/examples/EdenMath-1.2.2.dmg &&
-              echo "d171214b7b8d8e07cc855cb78b094064bd440d826243170afac3c11b89a6cf7a  /tmp/yunx-source/examples/EdenMath-1.2.2.dmg" | sha256sum -c - &&
-              curl -fL --retry 2 --connect-timeout 20 https://codeload.github.com/lzfse/lzfse/tar.gz/refs/tags/lzfse-1.0 -o /tmp/yunx-lzfse.tar.gz &&
-              echo "cf85f373f09e9177c0b21dbfbb427efaedc02d035d2aade65eb58a3cbf9ad267  /tmp/yunx-lzfse.tar.gz" | sha256sum -c - &&
-              mkdir -p /tmp/yunx-lzfse && tar -xzf /tmp/yunx-lzfse.tar.gz -C /tmp/yunx-lzfse --strip-components=1 &&
-              make -C /tmp/yunx-lzfse &&
-              python /tmp/yunx-source/tests/media/repack.py lzfse /tmp/yunx-source/tests/media/EdenMath-lzfse.dmg /tmp/yunx-lzfse/build/bin/lzfse &&
-              echo "f499d618c57b38086ce576acdfdaf54ee29d757f0d5cb3fd4e44d03143905aa2  /tmp/yunx-source/tests/media/EdenMath-lzfse.dmg" | sha256sum -c -
-            } > "$LOGDIR/media-input.txt" 2>&1 || { echo "Exact media acquisition failed" >> "$LOGDIR/media-input.txt"; rm -f /tmp/yunx-source/tests/media/EdenMath-lzfse.dmg; }
-            cmake -S /tmp/yunx-source -B /tmp/yunx-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1 || exit 1
-            cmake --build /tmp/yunx-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1 || exit 1
-            cmake --install /tmp/yunx-build --prefix /tmp/yunx-install >> "$LOGDIR/build.txt" 2>&1 || exit 1
-            find /tmp/yunx-install -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/install.sha256"
-            ctest --test-dir /tmp/yunx-build --output-on-failure > "$LOGDIR/ctest.txt" 2>&1
+              curl -fkL --retry 2 --connect-timeout 20 https://www.edenwaith.com/downloads/edenmath.dmg -o /tmp/linosx-source/examples/EdenMath-1.2.2.dmg &&
+              echo "d171214b7b8d8e07cc855cb78b094064bd440d826243170afac3c11b89a6cf7a  /tmp/linosx-source/examples/EdenMath-1.2.2.dmg" | sha256sum -c - &&
+              curl -fL --retry 2 --connect-timeout 20 https://codeload.github.com/lzfse/lzfse/tar.gz/refs/tags/lzfse-1.0 -o /tmp/linosx-lzfse.tar.gz &&
+              echo "cf85f373f09e9177c0b21dbfbb427efaedc02d035d2aade65eb58a3cbf9ad267  /tmp/linosx-lzfse.tar.gz" | sha256sum -c - &&
+              mkdir -p /tmp/linosx-lzfse && tar -xzf /tmp/linosx-lzfse.tar.gz -C /tmp/linosx-lzfse --strip-components=1 &&
+              make -C /tmp/linosx-lzfse &&
+              python /tmp/linosx-source/tests/media/repack.py lzfse /tmp/linosx-source/tests/media/EdenMath-lzfse.dmg /tmp/linosx-lzfse/build/bin/lzfse &&
+              echo "f499d618c57b38086ce576acdfdaf54ee29d757f0d5cb3fd4e44d03143905aa2  /tmp/linosx-source/tests/media/EdenMath-lzfse.dmg" | sha256sum -c -
+            } > "$LOGDIR/media-input.txt" 2>&1 || { echo "Exact media acquisition failed" >> "$LOGDIR/media-input.txt"; rm -f /tmp/linosx-source/tests/media/EdenMath-lzfse.dmg; }
+            cmake -S /tmp/linosx-source -B /tmp/linosx-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1 || exit 1
+            cmake --build /tmp/linosx-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1 || exit 1
+            cmake --install /tmp/linosx-build --prefix /tmp/linosx-install >> "$LOGDIR/build.txt" 2>&1 || exit 1
+            find /tmp/linosx-install -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/install.sha256"
+            ctest --test-dir /tmp/linosx-build --output-on-failure > "$LOGDIR/ctest.txt" 2>&1
           '
       - name: Upload logs even on failure
         if: always()
@@ -115,41 +115,41 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/x11-logs" /tmp/yunx-x11-source /tmp/yunx-x11-build /tmp/yunx-x11-run
-          cp -a "$GITHUB_WORKSPACE/." /tmp/yunx-x11-source/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/yunx-x11-source /tmp/yunx-x11-build /tmp/yunx-x11-run "$GITHUB_WORKSPACE/x11-logs"
+          mkdir -p "$GITHUB_WORKSPACE/x11-logs" /tmp/linosx-x11-source /tmp/linosx-x11-build /tmp/linosx-x11-run
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-x11-source/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-x11-source /tmp/linosx-x11-build /tmp/linosx-x11-run "$GITHUB_WORKSPACE/x11-logs"
           export LOGDIR="$GITHUB_WORKSPACE/x11-logs"
           export CC=$(if [ '${{ matrix.compiler }}' = gcc ]; then echo gcc; else echo clang; fi)
           export CXX=$(if [ '${{ matrix.compiler }}' = gcc ]; then echo g++; else echo clang++; fi)
-          cat >/tmp/yunx-fixture.sh <<'SCRIPT'
+          cat >/tmp/linosx-fixture.sh <<'SCRIPT'
           set -euo pipefail
           { "$CC" --version; "$CXX" --version; } > "$LOGDIR/environment.txt" 2>&1
-          cmake -S /tmp/yunx-x11-source -B /tmp/yunx-x11-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1
-          cmake --build /tmp/yunx-x11-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
-          export HOME=/tmp/yunx-x11-run XDG_RUNTIME_DIR=/tmp/yunx-x11-run/runtime YUNX_BIN=/tmp/yunx-x11-build YUNX_OUT="$LOGDIR" DISPLAY=:94
+          cmake -S /tmp/linosx-x11-source -B /tmp/linosx-x11-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1
+          cmake --build /tmp/linosx-x11-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
+          export HOME=/tmp/linosx-x11-run XDG_RUNTIME_DIR=/tmp/linosx-x11-run/runtime LINOSX_BIN=/tmp/linosx-x11-build LINOSX_OUT="$LOGDIR" DISPLAY=:94
           mkdir -m700 -p "$XDG_RUNTIME_DIR"
           Xvfb :94 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
           trap 'kill "$xv" "$wm" "$broker" 2>/dev/null || :' EXIT
           for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
           openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
           for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id' && break; sleep .05; done
-          "$YUNX_BIN/yunxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
-          cd /tmp/yunx-x11-source
+          "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
+          cd /tmp/linosx-x11-source
           python -uIB tests/paper_x11.py
-          cp -a tests/Surface-source /tmp/yunx-resize-source
-          sed -i 's/styleMask:3 backing/styleMask:11 backing/' /tmp/yunx-resize-source/Main.m
-          grep -q 'styleMask:11 backing' /tmp/yunx-resize-source/Main.m
-          python /tmp/yunx-resize-source/build.py /tmp/yunx-resize.app >> "$LOGDIR/build.txt" 2>&1
-          export YUNX_RESIZE_APP=/tmp/yunx-resize.app
+          cp -a tests/Surface-source /tmp/linosx-resize-source
+          sed -i 's/styleMask:3 backing/styleMask:11 backing/' /tmp/linosx-resize-source/Main.m
+          grep -q 'styleMask:11 backing' /tmp/linosx-resize-source/Main.m
+          python /tmp/linosx-resize-source/build.py /tmp/linosx-resize.app >> "$LOGDIR/build.txt" 2>&1
+          export LINOSX_RESIZE_APP=/tmp/linosx-resize.app
           python -uIB tests/resize_x11.py
           mkdir -p "$LOGDIR/vulkan" "$LOGDIR/egl" "$LOGDIR/cpu"
-          VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_VALIDATE_SYNC=1 YUNX_OUT="$LOGDIR/vulkan" YUNX_EXPECT_PRESENT=vulkan python -uIB tests/heavy_x11.py 2>&1 | tee "$LOGDIR/vulkan-validation.log"
+          VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_VALIDATE_SYNC=1 LINOSX_OUT="$LOGDIR/vulkan" LINOSX_EXPECT_PRESENT=vulkan python -uIB tests/heavy_x11.py 2>&1 | tee "$LOGDIR/vulkan-validation.log"
           if grep -Ei 'VUID-|Validation Error|Validation Warning|SYNC-HAZARD' "$LOGDIR/vulkan-validation.log"; then echo "Vulkan validation finding"; exit 1; fi
-          VK_DRIVER_FILES=/nonexistent/yunx-no-driver.json VK_ICD_FILENAMES=/nonexistent/yunx-no-driver.json YUNX_OUT="$LOGDIR/egl" YUNX_EXPECT_PRESENT=egl python -uIB tests/heavy_x11.py
-          YUNX_METAL_BACKEND=cpu YUNX_OUT="$LOGDIR/cpu" YUNX_EXPECT_PRESENT=cpu python -uIB tests/heavy_x11.py
+          VK_DRIVER_FILES=/nonexistent/linosx-no-driver.json VK_ICD_FILENAMES=/nonexistent/linosx-no-driver.json LINOSX_OUT="$LOGDIR/egl" LINOSX_EXPECT_PRESENT=egl python -uIB tests/heavy_x11.py
+          LINOSX_METAL_BACKEND=cpu LINOSX_OUT="$LOGDIR/cpu" LINOSX_EXPECT_PRESENT=cpu python -uIB tests/heavy_x11.py
           SCRIPT
-          runuser -u yunxtest --preserve-environment -- bash /tmp/yunx-fixture.sh > "$LOGDIR/x11.txt" 2>&1
+          runuser -u linosxtest --preserve-environment -- bash /tmp/linosx-fixture.sh > "$LOGDIR/x11.txt" 2>&1
       - name: Upload fixture evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -172,24 +172,24 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/publisher-logs" /tmp/yunx-publisher-source /tmp/yunx-publisher-build /tmp/yunx-publisher-install /tmp/yunx-publisher-work
-          cp -a "$GITHUB_WORKSPACE/." /tmp/yunx-publisher-source/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/yunx-publisher-source /tmp/yunx-publisher-build /tmp/yunx-publisher-install /tmp/yunx-publisher-work "$GITHUB_WORKSPACE/publisher-logs"
+          mkdir -p "$GITHUB_WORKSPACE/publisher-logs" /tmp/linosx-publisher-source /tmp/linosx-publisher-build /tmp/linosx-publisher-install /tmp/linosx-publisher-work
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-publisher-source/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-publisher-source /tmp/linosx-publisher-build /tmp/linosx-publisher-install /tmp/linosx-publisher-work "$GITHUB_WORKSPACE/publisher-logs"
           export LOGDIR="$GITHUB_WORKSPACE/publisher-logs"
-          cat >/tmp/yunx-publishertest.sh <<'SCRIPT'
+          cat >/tmp/linosx-publishertest.sh <<'SCRIPT'
           set -euo pipefail
-          cd /tmp/yunx-publisher-source
-          cmake -S . -B /tmp/yunx-publisher-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON > "$LOGDIR/build.txt" 2>&1
-          cmake --build /tmp/yunx-publisher-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
-          cmake --install /tmp/yunx-publisher-build --prefix /tmp/yunx-publisher-install >> "$LOGDIR/build.txt" 2>&1
-          cd /tmp/yunx-publisher-work
+          cd /tmp/linosx-publisher-source
+          cmake -S . -B /tmp/linosx-publisher-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON > "$LOGDIR/build.txt" 2>&1
+          cmake --build /tmp/linosx-publisher-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
+          cmake --install /tmp/linosx-publisher-build --prefix /tmp/linosx-publisher-install >> "$LOGDIR/build.txt" 2>&1
+          cd /tmp/linosx-publisher-work
           fetch() { curl -fL --retry 2 --connect-timeout 30 --max-time 600 "$1" -o "$2"; echo "$3  $2" | sha256sum -c -; }
           # Edenwaith currently serves an incomplete TLS chain; enforce the
           # historical content hash independently before use.
-          curl -fkL --retry 2 --connect-timeout 30 --max-time 600 https://www.edenwaith.com/downloads/edenmath.dmg -o /tmp/yunx-publisher-source/examples/EdenMath-1.2.2.dmg
-          echo "d171214b7b8d8e07cc855cb78b094064bd440d826243170afac3c11b89a6cf7a  /tmp/yunx-publisher-source/examples/EdenMath-1.2.2.dmg" | sha256sum -c -
-          fetch https://archive.org/download/puzzles-20200610/Puzzles.dmg /tmp/yunx-publisher-source/examples/Puzzles-20200610.dmg b2e639f3570797de727b306f6617e3685127d2a14b154aabf44708ec33065125
+          curl -fkL --retry 2 --connect-timeout 30 --max-time 600 https://www.edenwaith.com/downloads/edenmath.dmg -o /tmp/linosx-publisher-source/examples/EdenMath-1.2.2.dmg
+          echo "d171214b7b8d8e07cc855cb78b094064bd440d826243170afac3c11b89a6cf7a  /tmp/linosx-publisher-source/examples/EdenMath-1.2.2.dmg" | sha256sum -c -
+          fetch https://archive.org/download/puzzles-20200610/Puzzles.dmg /tmp/linosx-publisher-source/examples/Puzzles-20200610.dmg b2e639f3570797de727b306f6617e3685127d2a14b154aabf44708ec33065125
           fetch https://www.bean-osx.com/releases/Bean-Install-3-1-1.zip bean.zip a6714c28d523809c871d900951fd8bb92beefdd4bd7905fa47dc8322bbae6240
           fetch https://github.com/HexFiend/HexFiend/releases/download/v2.17.1/Hex_Fiend_2.17.1.dmg hex.dmg 4291a6a710e9752fac26db0db69d1548077d5895da6622931f8c83b032bc1529
           fetch https://github.com/sveinbjornt/Sloth/releases/download/3.6/sloth-3.6.zip sloth.zip d3997c364c0b5f58e8676d336b78943cfcbc54e6c78cab348bd1580c29332da6
@@ -208,63 +208,63 @@ jobs:
           bean=$(dirname "$(dirname "$(dirname "$bean_binary")")")
           sloth=$(dirname "$(dirname "$(dirname "$sloth_binary")")")
           fc-match sans
-          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" YUNX_BIN=/tmp/yunx-publisher-install/bin YUNX_OUT="$LOGDIR" YUNX_FIREFOX="$PWD/firefox.dmg" DISPLAY=:95
+          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" LINOSX_BIN=/tmp/linosx-publisher-install/bin LINOSX_OUT="$LOGDIR" LINOSX_FIREFOX="$PWD/firefox.dmg" DISPLAY=:95
           mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
           Xvfb :95 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
           trap 'kill "$xv" "$wm" "$broker" 2>/dev/null || :' EXIT
           for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
           openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
           for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id' && break; sleep .05; done
-          "$YUNX_BIN/yunxd" > "$LOGDIR/broker.log" 2>&1 & broker=$!
-          cd /tmp/yunx-publisher-source
-          python -uIB tests/tier1.py "$YUNX_BIN/yunx" "$LOGDIR" /tmp/yunx-publisher-work/tier1 > "$LOGDIR/tier1.log" 2>&1
-          python -uIB tests/utility_x11.py "$bean" /tmp/yunx-publisher-work/hex.dmg "$sloth" /tmp/yunx-publisher-work/clipy.dmg /tmp/yunx-publisher-work/handbrake.dmg /tmp/yunx-publisher-work/drawpile.dmg > "$LOGDIR/utilities.log" 2>&1
+          "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.log" 2>&1 & broker=$!
+          cd /tmp/linosx-publisher-source
+          python -uIB tests/tier1.py "$LINOSX_BIN/linosx" "$LOGDIR" /tmp/linosx-publisher-work/tier1 > "$LOGDIR/tier1.log" 2>&1
+          python -uIB tests/utility_x11.py "$bean" /tmp/linosx-publisher-work/hex.dmg "$sloth" /tmp/linosx-publisher-work/clipy.dmg /tmp/linosx-publisher-work/handbrake.dmg /tmp/linosx-publisher-work/drawpile.dmg > "$LOGDIR/utilities.log" 2>&1
           status=0
           python -uIB tests/firefox_gui.py > "$LOGDIR/firefox-test.log" 2>&1 || status=$?
           export FIREFOX_STATUS="$status"
           # A diagnostic rerun, in a fresh journal and copy of the install.
-          cp -a /tmp/yunx-publisher-install /tmp/yunx-observed-install
-          cp evidence/arch/vector-control/yunx-100-sample.py /tmp/yunx-observed-install/share/yunx/runtime/frame_sample.py
+          cp -a /tmp/linosx-publisher-install /tmp/linosx-observed-install
+          cp evidence/arch/vector-control/linosx-100-sample.py /tmp/linosx-observed-install/share/linosx/runtime/frame_sample.py
           python - <<'PYINSTRUMENT'
           from pathlib import Path
-          p=Path('/tmp/yunx-observed-install/share/yunx/runtime/startup.py')
+          p=Path('/tmp/linosx-observed-install/share/linosx/runtime/startup.py')
           s=p.read_text()
           line='            self.setup_tls(m)\n'
           assert s.count(line)==1
           p.write_text(s.replace(line,line+'            from frame_sample import attach as observe\n            observe(self,m)\n'))
           PYINSTRUMENT
-          mkdir -m700 /tmp/yunx-publisher-work/diagrun /tmp/yunx-publisher-work/diaghome
+          mkdir -m700 /tmp/linosx-publisher-work/diagrun /tmp/linosx-publisher-work/diaghome
           (
-            export XDG_RUNTIME_DIR=/tmp/yunx-publisher-work/diagrun HOME=/tmp/yunx-publisher-work/diaghome YUNX_FRAME_TRACE="$LOGDIR/vector-trace.jsonl"
-            /tmp/yunx-observed-install/bin/yunxd > "$LOGDIR/diag-broker.log" 2>&1 & diagbroker=$!
+            export XDG_RUNTIME_DIR=/tmp/linosx-publisher-work/diagrun HOME=/tmp/linosx-publisher-work/diaghome LINOSX_FRAME_TRACE="$LOGDIR/vector-trace.jsonl"
+            /tmp/linosx-observed-install/bin/linosxd > "$LOGDIR/diag-broker.log" 2>&1 & diagbroker=$!
             trap 'kill "$diagbroker" 2>/dev/null || :' EXIT
-            timeout 180 /tmp/yunx-observed-install/bin/yunx --report "$LOGDIR/vector-runtime.json" "$YUNX_FIREFOX" > "$LOGDIR/vector-launch.log" 2>&1 || :
+            timeout 180 /tmp/linosx-observed-install/bin/linosx --report "$LOGDIR/vector-runtime.json" "$LINOSX_FIREFOX" > "$LOGDIR/vector-launch.log" 2>&1 || :
           )
           # Diagnostic-only copy: explicitly request SpiderMonkey's documented
           # JIT options off. The untouched default browser gate above remains
           # mandatory; this experiment cannot turn its failure into a pass.
-          cp -a /tmp/yunx-publisher-install /tmp/yunx-nojit-install
+          cp -a /tmp/linosx-publisher-install /tmp/linosx-nojit-install
           python - <<'PYNOJIT'
           from pathlib import Path
-          p=Path('/tmp/yunx-nojit-install/share/yunx/runtime/startup.py')
+          p=Path('/tmp/linosx-nojit-install/share/linosx/runtime/startup.py')
           s=p.read_text()
           marker='    def start(self, argv=(), env=None, *, arg0=None):\n'
           assert s.count(marker)==1
           insert='        env = dict(env or {})\n        env.update({"JIT_OPTION_baselineInterpreter":"false", "JIT_OPTION_baselineJit":"false", "JIT_OPTION_ion":"false", "JIT_OPTION_nativeRegExp":"false", "JIT_OPTION_disableJitBackend":"true"})\n'
           p.write_text(s.replace(marker,marker+insert))
-          p=Path('/tmp/yunx-nojit-install/share/yunx/runtime/system_abi.py')
+          p=Path('/tmp/linosx-nojit-install/share/linosx/runtime/system_abi.py')
           s=p.read_text()
           marker='    def sys__getenv(self, p, *_):\n        return self.env.get(self.c.string(p), 0)\n'
-          replacement='    def sys__getenv(self, p, *_):\n        name = self.c.string(p)\n        if name.startswith("JIT_OPTION_"):\n            with open("/tmp/yunx-nojit-getenv.txt", "a") as log:\n                log.write(name + "=" + ("present" if name in self.env else "absent") + "\\n")\n        return self.env.get(name, 0)\n'
+          replacement='    def sys__getenv(self, p, *_):\n        name = self.c.string(p)\n        if name.startswith("JIT_OPTION_"):\n            with open("/tmp/linosx-nojit-getenv.txt", "a") as log:\n                log.write(name + "=" + ("present" if name in self.env else "absent") + "\\n")\n        return self.env.get(name, 0)\n'
           assert s.count(marker)==1
           p.write_text(s.replace(marker,replacement))
           PYNOJIT
-          mkdir -m700 /tmp/yunx-publisher-work/nojitrun /tmp/yunx-publisher-work/nojithome
+          mkdir -m700 /tmp/linosx-publisher-work/nojitrun /tmp/linosx-publisher-work/nojithome
           (
-            export XDG_RUNTIME_DIR=/tmp/yunx-publisher-work/nojitrun HOME=/tmp/yunx-publisher-work/nojithome
-            /tmp/yunx-nojit-install/bin/yunxd > "$LOGDIR/nojit-broker.log" 2>&1 & nojitbroker=$!
+            export XDG_RUNTIME_DIR=/tmp/linosx-publisher-work/nojitrun HOME=/tmp/linosx-publisher-work/nojithome
+            /tmp/linosx-nojit-install/bin/linosxd > "$LOGDIR/nojit-broker.log" 2>&1 & nojitbroker=$!
             trap 'kill "$nojitbroker" 2>/dev/null || :' EXIT
-            timeout 180 /tmp/yunx-nojit-install/bin/yunx --report "$LOGDIR/nojit-runtime.json" "$YUNX_FIREFOX" > "$LOGDIR/nojit-launch.log" 2>&1 || :
+            timeout 180 /tmp/linosx-nojit-install/bin/linosx --report "$LOGDIR/nojit-runtime.json" "$LINOSX_FIREFOX" > "$LOGDIR/nojit-launch.log" 2>&1 || :
           )
           python - <<'PYSUMMARY'
           import json, os, pathlib
@@ -335,7 +335,7 @@ jobs:
               nojit=out/'nojit-runtime.json'
               if nojit.exists():
                   j=json.loads(nojit.read_text()); mem=j.get('memory_stop') or {}
-                  opts=pathlib.Path('/tmp/yunx-nojit-getenv.txt')
+                  opts=pathlib.Path('/tmp/linosx-nojit-getenv.txt')
                   (out/'nojit-summary.json').write_text(json.dumps({'diagnostic_only':True,'options_requested':['baselineInterpreter','baselineJit','ion','nativeRegExp','disableJitBackend'], 'options_read':[x for x in opts.read_text().splitlines() if x.endswith('=present')] if opts.exists() else [], 'stop':j.get('stopped'), 'guest_returncode':j.get('guest_returncode'), 'pc':mem.get('pc_location'), 'literals':mem.get('candidate_literals'), 'missing_tail':(j.get('missing_first_use') or [])[-12:], 'rejected':(j.get('last_rejected_abi') or {}).get('call'), 'recent':[x for x in (mem.get('recent_nontrivial_abi') or []) if not x.get('entry','').endswith('_memset_pattern16')], 'vm_refusals':[v for v in (j.get('anonymous_vm') or {}).get('samples',[]) if v.get('result')=='refused'][-3:]},indent=2))
               fpath=out/'firefox.json'
               if fpath.exists():
@@ -353,8 +353,8 @@ jobs:
               if handbrake.exists():
                   h=json.loads(handbrake.read_text())
                   (out/'arc-summary.json').write_text(json.dumps(h.get('mapped_arc',{}),indent=2))
-              historical=pathlib.Path('/tmp/yunx-publisher-source/evidence/arch/missing_symbols.log')
-              current=pathlib.Path('/tmp/yunx-publisher-work/runtime/yunx/missing_symbols.log')
+              historical=pathlib.Path('/tmp/linosx-publisher-source/evidence/arch/missing_symbols.log')
+              current=pathlib.Path('/tmp/linosx-publisher-work/runtime/linosx/missing_symbols.log')
               if historical.exists() and current.exists():
                   old=[json.loads(line) for line in historical.read_text().splitlines()]
                   new=[json.loads(line) for line in current.read_text().splitlines()]
@@ -368,7 +368,7 @@ jobs:
           PYSUMMARY
           exit "$status"
           SCRIPT
-          runuser -u yunxtest --preserve-environment -- bash /tmp/yunx-publishertest.sh > "$LOGDIR/publisher-run.txt" 2>&1
+          runuser -u linosxtest --preserve-environment -- bash /tmp/linosx-publishertest.sh > "$LOGDIR/publisher-run.txt" 2>&1
       - name: Upload publisher reports and logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -392,30 +392,30 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/baseline-logs" /tmp/yunx-baseline-source /tmp/yunx-baseline-build /tmp/yunx-baseline-install /tmp/yunx-baseline-work
-          cp -a "$GITHUB_WORKSPACE/." /tmp/yunx-baseline-source/
-          useradd -m yunxtest
-          chown -R yunxtest:yunxtest /tmp/yunx-baseline-source /tmp/yunx-baseline-build /tmp/yunx-baseline-install /tmp/yunx-baseline-work "$GITHUB_WORKSPACE/baseline-logs"
+          mkdir -p "$GITHUB_WORKSPACE/baseline-logs" /tmp/linosx-baseline-source /tmp/linosx-baseline-build /tmp/linosx-baseline-install /tmp/linosx-baseline-work
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-baseline-source/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-baseline-source /tmp/linosx-baseline-build /tmp/linosx-baseline-install /tmp/linosx-baseline-work "$GITHUB_WORKSPACE/baseline-logs"
           export LOGDIR="$GITHUB_WORKSPACE/baseline-logs"
-          cat >/tmp/yunx-baseline-test.sh <<'SCRIPT'
+          cat >/tmp/linosx-baseline-test.sh <<'SCRIPT'
           set -euo pipefail
           { uname -a; id; grep -m1 '^flags' /proc/cpuinfo; } > "$LOGDIR/environment.txt"
-          cd /tmp/yunx-baseline-source
-          cmake -S . -B /tmp/yunx-baseline-build -DCMAKE_BUILD_TYPE=Release -DYUNX_VULKAN=ON > "$LOGDIR/build.txt" 2>&1
-          cmake --build /tmp/yunx-baseline-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
-          cmake --install /tmp/yunx-baseline-build --prefix /tmp/yunx-baseline-install >> "$LOGDIR/build.txt" 2>&1
-          cd /tmp/yunx-baseline-work
+          cd /tmp/linosx-baseline-source
+          cmake -S . -B /tmp/linosx-baseline-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON > "$LOGDIR/build.txt" 2>&1
+          cmake --build /tmp/linosx-baseline-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1
+          cmake --install /tmp/linosx-baseline-build --prefix /tmp/linosx-baseline-install >> "$LOGDIR/build.txt" 2>&1
+          cd /tmp/linosx-baseline-work
           curl -fL --retry 2 --connect-timeout 30 --max-time 600 'https://archive.mozilla.org/pub/firefox/releases/161.0/mac/en-US/Firefox%20161.0.dmg' -o firefox.dmg
           echo '18f398ada9ba9faa5458dc01c2a68fc7df35517283be2e7a421a0867c5f47f83  firefox.dmg' | sha256sum -c -
-          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" YUNX_BIN=/tmp/yunx-baseline-install/bin YUNX_OUT="$LOGDIR" YUNX_FIREFOX="$PWD/firefox.dmg" DISPLAY=:96
+          export HOME="$PWD/home" XDG_RUNTIME_DIR="$PWD/runtime" LINOSX_BIN=/tmp/linosx-baseline-install/bin LINOSX_OUT="$LOGDIR" LINOSX_FIREFOX="$PWD/firefox.dmg" DISPLAY=:96
           mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
           Xvfb :96 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
           trap 'kill "$xv" "$wm" "$broker" 2>/dev/null || :' EXIT
           for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
           openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
           for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id' && break; sleep .05; done
-          "$YUNX_BIN/yunxd" > "$LOGDIR/broker.log" 2>&1 & broker=$!
-          cd /tmp/yunx-baseline-source
+          "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.log" 2>&1 & broker=$!
+          cd /tmp/linosx-baseline-source
           status=0
           python -uIB tests/firefox_gui.py > "$LOGDIR/firefox-test.log" 2>&1 || status=$?
           export FIREFOX_STATUS="$status"
@@ -430,7 +430,7 @@ jobs:
           PYSUMMARY
           exit "$status"
           SCRIPT
-          runuser -u yunxtest --preserve-environment -- bash /tmp/yunx-baseline-test.sh > "$LOGDIR/baseline-run.txt" 2>&1
+          runuser -u linosxtest --preserve-environment -- bash /tmp/linosx-baseline-test.sh > "$LOGDIR/baseline-run.txt" 2>&1
       - name: Upload baseline control evidence
         if: always()
         uses: actions/upload-artifact@v4

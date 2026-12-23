@@ -475,7 +475,7 @@ int main(int argc, char **argv) {
   if (mach_port_deallocate(1,port) || mach_port_mod_refs(1,port,1,-1) || mach_port_mod_refs(1,notify,1,-1)) return 144;
   if (!bootstrap_strerror(1102) || !strstr(bootstrap_strerror(1102),"Unknown service") || !bootstrap_strerror(-1)) return 211;
   unsigned service=0, found=0, unchanged=99;
-  const char *service_name="org.yunx.abi011.checkin";
+  const char *service_name="org.linosx.abi011.checkin";
   if (bootstrap_check_in(bootstrap_port,service_name,&service) || !service) return 197;
   if (bootstrap_check_in(bootstrap_port,service_name,&unchanged)!=1103 || unchanged!=99) return 198;
   if (bootstrap_look_up(bootstrap_port,service_name,&found) || found!=service) return 199;

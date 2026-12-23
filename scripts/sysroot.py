@@ -287,7 +287,7 @@ def main():
     g.add_argument("--fetch-sharedsupport", metavar="NEW_DMG", type=P)
     g.add_argument("--extract-base", metavar="BASESYSTEM_DMG", type=P)
     g.add_argument("--import-tree", metavar="MOUNTED_SYSTEM", type=P)
-    a.add_argument("--dest", type=P, default=P("/opt/yunx/sysroot"))
+    a.add_argument("--dest", type=P, default=P("/opt/linosx/sysroot"))
     a.add_argument(
         "--authorized",
         action="store_true",

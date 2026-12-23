@@ -1,5 +1,5 @@
-#include "yunx/mach_service.hpp"
-#include "yunx/services.hpp"
+#include "linosx/mach_service.hpp"
+#include "linosx/services.hpp"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -16,7 +16,7 @@ std::string canonical(const std::string &n) {
     return "com.apple.system.notification_center";
   if (n == "com.apple.distnoted.xpc.agent" ||
       n == "com.apple.distnoted.xpc.daemon" || n == "com.apple.distnoted")
-    return "org.yunx.distributed-notifications";
+    return "org.linosx.distributed-notifications";
   if (n == "com.apple.SecurityServer")
     return "com.apple.securityd";
   return n;
@@ -42,7 +42,7 @@ bool is_return_socket(int fd) {
 Directory::Directory() {
   for (auto name :
        {"com.apple.cfprefsd.xpc.agent", "com.apple.system.notification_center",
-        "org.yunx.distributed-notifications", "com.apple.runningboardd",
+        "org.linosx.distributed-notifications", "com.apple.runningboardd",
         "com.apple.securityd"}) {
     int f[2], on = 1;
     if (socketpair(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, f))
@@ -154,7 +154,7 @@ void Directory::pump(const std::vector<pollfd> &p, size_t start,
     out.msg_iovlen = 4;
     auto sent = sendmsg(rights.v[0], &out, MSG_NOSIGNAL | MSG_DONTWAIT);
     fprintf(stderr,
-            "yunxd mach pid=%d endpoint=%s id=%d status=%d reply_bytes=%zd\n",
+            "linosxd mach pid=%d endpoint=%s id=%d status=%d reply_bytes=%zd\n",
             cred.pid, e.name.c_str(), h.id, code, sent);
   }
 }
