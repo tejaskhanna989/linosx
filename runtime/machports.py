@@ -103,7 +103,7 @@ class Ports:
         c = self.k.c
         if (
             not 0 < size <= 256 << 20
-            or flags & ~(1 | 0x4000 | 0x10000)
+            or flags & ~(1 | 0x80 | 0x4000 | 0x10000)
             or mask not in (0, PAGE - 1)
         ):
             return 4  # KERN_INVALID_ARGUMENT
@@ -149,12 +149,16 @@ class Ports:
         return 0
 
     def api_mach_vm_map(self, task, address, size, mask, flags, name):
+        try:
+            requested = hex(self.k.c.q(address))
+        except Exception:
+            requested = "?"
         result = self._mach_vm_map(task, address, size, mask, flags, name)
         log = getattr(self, "map_log", None)
         if log is None:
             log = self.map_log = []
         if len(log) < 16:
-            log.append({"address": hex(address), "size": size, "mask": hex(mask),
+            log.append({"address": requested, "out": hex(address), "size": size, "mask": hex(mask),
                         "flags": hex(flags), "name": name, "result": result})
         return result
 
