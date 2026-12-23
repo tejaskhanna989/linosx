@@ -223,8 +223,12 @@ int worker(int argc, char **argv) {
   if (const char *tp = getenv("LINOSX_TP")) {
     char *end = nullptr;
     unsigned long long v = strtoull(tp, &end, 0);
-    if (end && !*end && v)
-      syscall(SYS_arch_prctl, ARCH_SET_GS, v);
+    if (end && !*end && v) {
+      unsigned long long back = 0;
+      if (syscall(SYS_arch_prctl, ARCH_SET_GS, v) ||
+          syscall(SYS_arch_prctl, ARCH_GET_GS, &back) || back != v)
+        return 69;
+    }
   }
   if (!filter())
     return 68;
