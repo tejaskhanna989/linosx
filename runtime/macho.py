@@ -288,7 +288,10 @@ class Module:
                 platform = 1
             elif t in (0x2C, 0x21):
                 need(num(c, "I", 16)[0] == 0, "Encrypted image not supported")
-            elif t not in (2, 11, 0x1B, 0x1D, 0x26, 0x29, 0x2A):
+            # 0x1e LC_SEGMENT_SPLIT_INFO, 0x2b LC_DYLIB_CODE_SIGN_DRS and
+            # 0x2e LC_LINKER_OPTIMIZATION_HINT are linker metadata with no
+            # runtime effect on the mapped image.
+            elif t not in (2, 11, 0x1B, 0x1D, 0x1E, 0x26, 0x29, 0x2A, 0x2B, 0x2E):
                 raise Unsupported("Unimplemented load command " + hex(t))
         need(
             p == 32 + z
