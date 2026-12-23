@@ -1352,6 +1352,14 @@ class Cocoa:
             return self.g.abi._invoke(custom[0], p, self.sel("alloc"))
         return self.create(p)
 
+    def o__class_createInstance(self, cls, extra=0, *_):
+        if not cls:
+            return 0
+        r = self.classes.get(cls)
+        need(r, "class_createInstance expects a registered Class")
+        self.initialize(r)
+        return self.create(cls)
+
     def o__objc_allocWithZone(self, p, zone=0, *_):
         if not p:
             return 0
