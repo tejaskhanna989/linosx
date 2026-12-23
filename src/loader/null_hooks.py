@@ -4,7 +4,7 @@ The image on disk, pointer presence tests and the NULL page stay unchanged.
 """
 
 import bisect, collections, ctypes as C, struct
-from cpu import AX, IP, MASK, SP
+from cpu import AX, DI, DX, IP, MASK, SI, SP
 from deferred import record, permits_scalar
 from libs import system
 from macho import need
@@ -176,7 +176,8 @@ class Hooks:
             need(
                 target in self.g.missing.by_addr
                 or any(a <= target < e and pm & 4 for a, e, pm in c.regions),
-                "Non-NULL indirect target outside guest executable ranges: " + hex(target),
+                "Non-NULL indirect target outside guest executable ranges: " + hex(target)
+                + " pc=" + hex(c.r(IP)) + " rdi=" + hex(c.r(DI)) + " rsi=" + hex(c.r(SI)) + " rdx=" + hex(c.r(DX)),
             )
             if ret:
                 p = c.r(SP) - 8
