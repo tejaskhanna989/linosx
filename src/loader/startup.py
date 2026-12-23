@@ -852,6 +852,7 @@ class Startup:
                 "peak_reserved_bytes": self.abi.avm.reserved_peak,
                 "peak_touched_pages": self.abi.avm.peak,
                 "page_faults": self.abi.avm.faults,
+                "retained_image_maps": getattr(self.abi.ports, "retained", []),
             },
             "guest_output": self.abi.output,
         }
