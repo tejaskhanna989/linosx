@@ -172,6 +172,9 @@ class Cocoa:
         self.classes = {}
         self.metas = {}
         self.selectors = {}
+        self.sel_names = {}
+        self.method_records = {}
+        self.method_owners = {}
         self.obj = {}
         self.cf = set()
         self.static_headers = {}  # dyld class bindings in bounded static object storage
@@ -383,6 +386,7 @@ class Cocoa:
         need(len(self.selectors) < 262144, "Selector table full")
         if s not in self.selectors:
             self.selectors[s] = hint or self.c.txt(s)
+        self.sel_names.setdefault(self.selectors[s], s)
         return self.selectors[s]
 
     def ptrlist(self, m, k):
@@ -1218,6 +1222,94 @@ class Cocoa:
         r = self.classes.get(p) or self.metas.get(p)
         need(r and r.realized, "Superclass of unknown or opaque Class")
         return self.c.q(p + 8)
+
+    def sel_text(self, sel):
+        if sel in self.sel_names:
+            return self.sel_names[sel]
+        return self.g.abi.cbytes(sel, 2048).decode("utf-8", "replace")
+
+    def method_record(self, r, name, cls):
+        # One stable method_t per (class, selector, kind): Darwin stores the
+        # implementation in it, so exchanges must be visible to later reads.
+        key = (r.addr, name, cls)
+        if key in self.method_records:
+            return self.method_records[key]
+        need(len(self.method_records) < 65536, "Method record budget")
+        imp = types = 0
+        ent = (r.static if cls else r.instance).get(name)
+        if ent:
+            imp, types = ent
+        else:
+            f = self.handlers.get((r.name, cls, name))
+            if f is not None:
+                k = "objc-method:" + r.name + ":" + name
+                self.g.abi.binds[k] = f
+                imp = self.c.gate(k)
+        p = self.c.alloc(24)
+        self.c.pq(p, self.sel(name))
+        self.c.pq(p + 8, types)
+        self.c.pq(p + 16, imp)
+        self.method_records[key] = p
+        self.method_owners[p] = (r, name, cls)
+        return p
+
+    def _class_method(self, cl, sel, cls):
+        r = self.classes.get(cl)
+        if not r or not sel:
+            return 0
+        name = self.sel_text(sel)
+        for t in self.chain(r):
+            if name in (t.static if cls else t.instance) or (
+                t.name,
+                cls,
+                name,
+            ) in self.handlers:
+                return self.method_record(t, name, cls)
+        return 0
+
+    def o__class_getInstanceMethod(self, cl, sel, *_):
+        return self._class_method(cl, sel, False)
+
+    def o__class_getClassMethod(self, cl, sel, *_):
+        return self._class_method(cl, sel, True)
+
+    def o__method_getName(self, m, *_):
+        return self.c.q(m) if m else 0
+
+    def o__method_getTypeEncoding(self, m, *_):
+        return self.c.q(m + 8) if m else 0
+
+    def o__method_getImplementation(self, m, *_):
+        return self.c.q(m + 16) if m else 0
+
+    def o__method_setImplementation(self, m, imp, *_):
+        if not m:
+            return 0
+        old = self.c.q(m + 16)
+        self.c.pq(m + 16, imp)
+        owner = self.method_owners.get(m)
+        if owner:
+            r, name, cls = owner
+            table = r.static if cls else r.instance
+            if name in table:
+                table[name] = (imp, table[name][1])
+        return old
+
+    def o__method_exchangeImplementations(self, m1, m2, *_):
+        if not m1 or not m2 or m1 == m2:
+            return
+        a, b = self.c.q(m1 + 16), self.c.q(m2 + 16)
+        self.c.pq(m1 + 16, b)
+        self.c.pq(m2 + 16, a)
+        o1, o2 = self.method_owners.get(m1), self.method_owners.get(m2)
+        if o1 and o2:
+            # Guest-defined methods are also updated in the dispatch tables.
+            # A modeled handler has no table entry; its record imp changes but
+            # message dispatch keeps the modeled behavior.
+            t1 = o1[0].static if o1[2] else o1[0].instance
+            t2 = o2[0].static if o2[2] else o2[0].instance
+            if o1[1] in t1 and o2[1] in t2:
+                t1[o1[1]], t2[o2[1]] = t2[o2[1]], t1[o1[1]]
 
     def o__objc_getProtocol(self, p, *_):
         if self.swift.opaque.absent(p):
