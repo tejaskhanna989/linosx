@@ -98,12 +98,64 @@ class Ports:
 
     api_vm_deallocate = api_mach_vm_deallocate
 
+    def map_anonymous(self, address, size, mask, flags):
+        from anonvm import PAGE, corridor, VMError
+        c = self.k.c
+        if (
+            not 0 < size <= 256 << 20
+            or flags & ~(1 | 0x4000 | 0x10000)
+            or mask not in (0, PAGE - 1)
+        ):
+            return 4  # KERN_INVALID_ARGUMENT
+        length = (size + PAGE - 1) & -PAGE
+        c.check(address, 8, 2)
+        hint = c.q(address)
+        if flags & 1:
+            hint = 0
+        elif hint % PAGE or not corridor(hint, hint + length):
+            return 1  # KERN_INVALID_ADDRESS
+        end = hint + length
+        avm = self.k.avm.ranges
+        occupied = [(s, t, pm) for s, t, pm in c.regions if s < end and hint < t]
+
+        def owned(s, t):
+            return any(x <= s and t <= y for x, y, *_ in avm)
+
+        image = [x for x in occupied if not owned(x[0], x[1])]
+        if image:
+            # Overwriting an image-backed read/write range with read/write
+            # anonymous pages: retain the existing mapping in place. Executable
+            # or protection-changing overwrites are refused, never invented.
+            if (
+                not flags & 0x4000
+                or any(pm != 3 for _, _, pm in image)
+                or not any(s <= hint and end <= t for s, t, _ in occupied)
+            ):
+                return 3  # KERN_NO_SPACE
+            kept = getattr(self, "retained", None)
+            if kept is None:
+                kept = self.retained = []
+            if len(kept) < 16:
+                kept.append({"address": hex(hint), "bytes": length})
+            c.pq(address, hint)
+            return 0
+        try:
+            result = self.k.avm.map(
+                hint, length, 3, 0x1012 if flags & 0x4000 else 0x1002, 0xffffffff, 0
+            )
+        except VMError:
+            return 3
+        c.pq(address, result)
+        return 0
+
     def api_mach_vm_map(self, task, address, size, mask, flags, name):
         from anonvm import PAGE, corridor
         from native import NativeError
         c = self.k.c
         if task != 1:
             return 16
+        if not name:
+            return self.map_anonymous(address, size, mask, flags)
         entry = self.names.get(name)
         if not entry or not entry.send or entry.memory_fd is None:
             return 15  # KERN_INVALID_NAME
