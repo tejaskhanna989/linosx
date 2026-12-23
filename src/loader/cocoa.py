@@ -397,6 +397,22 @@ class Cocoa:
                 f"{m.path}: Objective-C record outside owning image at {a:#x} +{n}"
             )
 
+    def anyptr(self, a, n):
+        # Selector and type-encoding strings may be shared across images in
+        # the same process; only their readability matters, not the image that
+        # happens to be attaching.
+        from libs import system
+
+        for m in self.g.mods.values():
+            if any(
+                pm & 1 and system.yx_image_extent(x, vm, a, n)
+                for x, vm, _, _, pm, _ in m.seg
+            ):
+                return m
+        raise AbsentRecord(
+            f"Objective-C record outside loaded images at {a:#x} +{n}"
+        )
+
     def methods(self, m, li):
         c = self.c
         out = {}
@@ -422,8 +438,8 @@ class Cocoa:
                     i = p + 8 + i
                 else:
                     s, t, i = struct.unpack("<QQQ", c.rd(p, 24))
-                self.imageptr(m, s, 1)
-                self.imageptr(m, t, 1)
+                self.anyptr(s, 1)
+                self.anyptr(t, 1)
                 name = c.string(s, 2048)
                 self.sel(name, s)
                 need(m.in_text(i), "Invalid guest method")
@@ -499,8 +515,8 @@ class Cocoa:
                         for h in range(count):
                             sel, ty = struct.unpack("<QQ", c.rd(li + 8 + 24 * h, 16))
                             if sel and ty:
-                                self.imageptr(m, sel, 1)
-                                self.imageptr(m, ty, 1)
+                                self.anyptr(sel, 1)
+                                self.anyptr(ty, 1)
                                 methods.append(
                                     (
                                         (s, bool(j % 2), c.string(sel, 2048)),
@@ -567,7 +583,7 @@ class Cocoa:
                             self.imageptr(m, ofs, 4)
                             self.imageptr(m, nm, 1)
                             if ty:
-                                self.imageptr(m, ty, 1)
+                                self.anyptr(ty, 1)
                             o = c.i32(ofs)
                             need(
                                 o + w <= size and al in (*range(16), 0xFFFFFFFF),
