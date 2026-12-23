@@ -70,7 +70,13 @@ class StartupCPU(CPU):
                 if n == "<return>":
                     reason = "returned"
                     return self.r(AX)
-                demand(not n.startswith("<"), "Not permitted in startup profile: " + n)
+                demand(
+                    not n.startswith("<"),
+                    "Not permitted in startup profile: "
+                    + n
+                    + " at "
+                    + hex(self.r(IP)),
+                )
                 self.counts[n] = self.counts.get(n, 0) + 1
                 try:
                     if handler(n) is not JUMP:
