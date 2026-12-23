@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <fcntl.h>
 #include <cstring>
+#include <cstdlib>
 #include <linux/audit.h>
 #include <linux/filter.h>
 #include <linux/seccomp.h>
@@ -217,6 +218,14 @@ int worker(int argc, char **argv) {
   close(0);
   close(1);
   close(2);
+  // Darwin's thread pointer lives in GS. Install the initial value before the
+  // first trap so the signal frame saves it and sigreturn restores it.
+  if (const char *tp = getenv("LINOSX_TP")) {
+    char *end = nullptr;
+    unsigned long long v = strtoull(tp, &end, 0);
+    if (end && !*end && v)
+      syscall(SYS_arch_prctl, ARCH_SET_GS, v);
+  }
   if (!filter())
     return 68;
   asm volatile("int3" ::: "memory");

@@ -214,7 +214,11 @@ class Space:
                 stdin=sp.DEVNULL,
                 stdout=sp.DEVNULL,
                 stderr=sp.PIPE,
-                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+                env={
+                    "PATH": "/usr/bin:/bin",
+                    "LC_ALL": "C",
+                    "LINOSX_TP": hex(self.gs),
+                },
             )
             self.sock = s
             self.restarts += 1
