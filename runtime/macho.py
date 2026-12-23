@@ -288,10 +288,14 @@ class Module:
                 platform = 1
             elif t in (0x2C, 0x21):
                 need(num(c, "I", 16)[0] == 0, "Encrypted image not supported")
-            # 0x1e LC_SEGMENT_SPLIT_INFO, 0x2b LC_DYLIB_CODE_SIGN_DRS and
-            # 0x2e LC_LINKER_OPTIMIZATION_HINT are linker metadata with no
-            # runtime effect on the mapped image.
-            elif t not in (2, 11, 0x1B, 0x1D, 0x1E, 0x26, 0x29, 0x2A, 0x2B, 0x2E):
+            # These are linker and umbrella metadata with no runtime effect on the
+            # mapped image: 0x1e split info, 0x2b code-sign DRs, 0x2e linker
+            # optimization hint, 0x12-0x15 sub-framework/umbrella/client/library,
+            # 0x16 two-level hints and 0x17 prebind checksum.
+            elif t not in (
+                2, 11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1B, 0x1D, 0x1E,
+                0x26, 0x29, 0x2A, 0x2B, 0x2E,
+            ):
                 raise Unsupported("Unimplemented load command " + hex(t))
         need(
             p == 32 + z
