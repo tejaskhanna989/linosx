@@ -782,7 +782,13 @@ class Cocoa:
             return self.classes[self.obj[p]["class"]]
         if self.blocks.recognize(p):
             return self.classes[self.blocks.md]
-        raise Unsupported("Unmodeled Objective-C receiver " + hex(p))
+        miss = getattr(getattr(self.g, "abi", None), "missing", None)
+        pair = miss.by_addr.get(p & -0x10000) if miss else None
+        raise Unsupported(
+            "Unmodeled Objective-C receiver "
+            + hex(p)
+            + (" (unresolved " + pair[0] + " " + pair[1] + ")" if pair else "")
+        )
 
     def create(self, cl, **data):
         r = self.classes[cl]
