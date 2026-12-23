@@ -369,11 +369,13 @@ class Cocoa:
 
     def sel(self, s, hint=0):
         need(
-            isinstance(s, str)
-            and 0 < len(s.encode()) <= 2048
-            and len(self.selectors) < 40000,
+            isinstance(s, str) and 0 < len(s.encode()) <= 2048,
             "Invalid selector",
         )
+        # WebKit plus Safari intern far more selectors than the historical
+        # 40000. The table is bounded by the guest string heap, not a fixed
+        # per-run object count.
+        need(len(self.selectors) < 262144, "Selector table full")
         if s not in self.selectors:
             self.selectors[s] = hint or self.c.txt(s)
         return self.selectors[s]
