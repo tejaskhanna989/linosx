@@ -3,6 +3,9 @@
 import re
 
 FW = r"/System/Library/(?:PrivateFrameworks|Frameworks)/(?:[\w.+-]+\.framework/(?:Versions/[\w.]+/)?Frameworks/)*([\w.+-]+)\.framework/(?:Versions/[\w.]+/)?\1"
+# A dylib embedded anywhere inside a framework (e.g. FontServices.framework/
+# libFontParser.dylib) is still a virtual system install name, never a host path.
+FWDYLIB = r"/System/Library/(?:Private)?Frameworks/(?:[\w.+-]+\.framework/)+[\w.+-]+\.dylib"
 
 
 def ios_support(path):
@@ -14,6 +17,7 @@ def ios_support(path):
         return (
             tail
             if re.fullmatch(FW, tail)
+            or re.fullmatch(FWDYLIB, tail)
             or re.fullmatch(r"/usr/lib/swift/lib[\w.+-]+\.dylib", tail)
             else path
         )
@@ -24,6 +28,7 @@ def system_name(path):
     path = ios_support(path)
     return bool(
         re.fullmatch(FW, path)
+        or re.fullmatch(FWDYLIB, path)
         or re.fullmatch(r"/usr/lib/(?:system/|swift/)?lib[\w.+-]+\.dylib", path)
     )
 
