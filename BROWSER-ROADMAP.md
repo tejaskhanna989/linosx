@@ -1,0 +1,147 @@
+# Safari and Finder: honest scope and staged path
+
+This document records what "make Safari work" would actually require from YunX.
+It is a plan, not a result. No Safari or Finder pass is claimed, and none of the
+gates below are met today.
+
+## Why Finder is not a launchable target
+
+Finder is not an application bundle you can feed to `yunx`. It is a session
+agent: `/System/Library/CoreServices/Finder.app` runs inside a logged-in macOS
+session and talks to WindowServer, Dock, LaunchServices, the pasteboard server,
+FSEvents and the rest of `launchd`'s user domain. It has no self-contained
+runtime, no installer, and no distribution channel outside a macOS install.
+
+YunX launches one guest application bundle against a modeled userland
+(`src/cli/launch.cpp`, `src/loader/startup.py`). A Finder-shaped goal therefore
+means emulating a macOS login session, not porting an app. That is a different
+project. A tractable substitute is an ordinary Cocoa file-manager app run as a
+guest, which exercises the same NSFileManager / NSWorkspace / table-view code.
+
+## Safari is a thin shell over a system framework
+
+Safari.app contains almost no engine code. It loads `WebKit.framework` from the
+OS and drives it. WebKit then spawns **separate XPC processes**:
+
+- `com.apple.WebKit.WebContent` -- the renderer, sandboxed, JIT-enabled
+- `com.apple.WebKit.Networking` -- network process
+- `com.apple.WebKit.GPU` -- graphics process, Metal/CoreAnimation
+
+The JavaScriptCore JIT needs writable-then-executable memory
+(`MAP_JIT`, `pthread_jit_write_protect_np`). The helpers are launched by launchd
+with sandbox profiles, bootstrap namespaces and rich XPC messages.
+
+Safari Technology Preview is the only realistically obtainable build: it is a
+DMG that bundles its own WebKit frameworks. Even then the engine, helpers and
+system services remain macOS-dependent, and Apple distributes it for macOS only.
+
+## What YunX already has that maps onto this
+
+- Mach ports / bootstrap subset: `runtime/machports.py`, `src/ipc/broker.py`
+- Synchronous libxpc dictionary subset: `runtime/xpc_sync.py`
+- Mach-service RPC and distributed notifications: `src/ipc/`, `runtime/distributed.py`
+- Objective-C runtime, Foundation subset: `runtime/objc.py`, `src/loader/cocoa.py`
+- AppKit window suite over X11: `runtime/windows.py`, `runtime/menukit.py`
+- Metal-to-Vulkan / EGL / CPU drawing: `src/metal/`, `runtime/drawing.py`
+- CoreFoundation/CoreGraphics subset: `src/libsystem/cfservices.py`, `runtime/platform_cf.py`
+- Restricted fork and same-bundle exec: `src/ipc/fork_guest.py`, `src/loader/run.py`
+
+That is a real base, but it is a userland compatibility layer, not a kernel.
+
+## Hard gaps, verified in the current tree
+
+1. **No executable guest memory / JIT.** `src/libsystem/system_abi.py`
+   (`sys__mprotect`) refuses executable protection through the anonymous-VM
+   policy (`src/libsystem/host_vm.py`: no executable mappings). WebKit and
+   Gecko both require W^X JIT pages. This needs a designed, bounded JIT policy,
+   not a bypass.
+2. **No launchd jobs.** `runtime/machports.py` states that no system launchd
+   jobs are emulated. The WebKit helper processes are launchd services.
+3. **XPC is a narrow synchronous dictionary subset** (`runtime/xpc_sync.py`):
+   no arbitrary peer addresses, no complex object graphs, no async reply ports.
+4. **No Seatbelt.** `sandbox_init` returns `ENOTSUP`
+   (`src/libsystem/system_abi.py`). WebKit helpers expect a sandboxed
+   environment; whether they fail closed or open on refusal must be measured,
+   never assumed.
+5. **Fork/exec are deliberately restricted** to quiescent single-threaded
+   guests and same-bundle image replacement (`src/ipc/fork_guest.py`,
+   `src/loader/run.py`). Multi-process browser startup does not fit that yet.
+6. **No macOS system frameworks.** WebKit is not in the app bundle for Safari.
+
+## Staged plan (each stage must produce evidence before the next)
+
+- **M0 -- Input and provenance.** Obtain a Safari Technology Preview DMG (or a
+  Safari.app from a macOS install the user owns) and record its SHA-256. Without
+  this, no stage can run. Inspect its frameworks, XPC services and Mach-O load
+  commands with `yunx --info` / `yunx-mount` in CI.
+- **M1 -- Static dependency census.** Enumerate every dylib, XPC service and
+  private framework the app loads; classify each as bundled, modeled, or
+  missing. Publish the list. Expect this alone to be very large.
+- **M2 -- Launcher shell to a window.** Get the Safari shell process to map a
+  real owned window with no renderer, using existing AppKit paths. No web
+  content claim.
+- **M3 -- Helper process spawn.** Extend the XPC/Mach-service broker to launch a
+  bundled XPC service as a guest child with its own bootstrap namespace. Prove
+  it with a synthetic fixture before touching Safari.
+- **M4 -- Renderer handshake and local HTML.** WebContent answers the initial
+  XPC handshake and renders a `data:`/file URL into the guest window. This is the
+  Safari equivalent of the existing Firefox positive gate
+  (`tests/firefox_gui.py`) and must be equally strict.
+- **M5 -- JIT.** Only after a measured need, design a bounded executable-memory
+  policy with W^X transitions, page ownership and cleanup, plus positive and
+  negative guest contracts. Do not silently enable RX.
+- **M6 -- Navigation, input, resize, clipboard.** The same interaction gates the
+  X11 fixture suite already applies.
+
+## M0 census of the user's Safari Technology Preview media (2026-12-23)
+
+Input: `~/Downloads/SafariTechnologyPreview.dmg`
+SHA-256 `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e5188d452`,
+225,043,968 bytes. This hash is of the file the user supplied; it is not an
+Apple-published digest.
+
+Measured by streaming the image with `7z`, `bsdtar`/`gzip`/`cpio` and a
+read-only Mach-O header census. Nothing was extracted to permanent storage and
+nothing was launched.
+
+- The DMG is **APFS** (`Safari Technology Preview.apfs`) and holds a single
+  **`Safari Technology Preview.pkg`**. YunX's DMG reader handles HFS images and
+  no package installer, so this media cannot be staged by `yunx-mount` today.
+- The pkg's Payload is gzip-compressed cpio (odc format), 622,363,989 bytes
+  uncompressed, containing `Safari Technology Preview.app` (1,197 entries).
+- The app **bundles its own WebKit.framework, JavaScriptCore.framework,
+  WebInspectorUI.framework and the Safari* frameworks**, including
+  `com.apple.WebKit.GPU`, `.Networking`, `.WebContent.*` XPC services and the
+  WebKit sandbox profiles. That is more self-contained than retail Safari.
+- Main executable and WebKit/JSC are **universal x86_64 + arm64(e)**, so an
+  Intel slice exists. The main executable is tiny and depends on the system
+  `Safari.framework` plus `libSystem.B.dylib`.
+- WebKit.framework alone links roughly seventy system libraries and
+  frameworks, including `Metal`, `SwiftUI`, `CoreML`, `NaturalLanguage`,
+  `NetworkExtension`, `AuthKit`, `RunningBoardServices`, `CryptoTokenKit`,
+  `UniformTypeIdentifiers`, `QuartzCore`, many Swift runtime dylibs, and
+  `libwebrtc.dylib` from the bundle. JavaScriptCore additionally needs
+  `BrowserEngineCore` and `libicucore`.
+- These are dependencies of the engine, before any helper process runs. Every
+  one must be modeled, bundled, or deliberately stubbed with measured
+  consequences; none of that exists yet.
+
+Implication: the realistic first CI milestone is to cache the extracted
+`.app` (not the DMG) as a workflow artifact, run `yunx --info` on it, then a
+single launch attempt whose report identifies the first missing dependency.
+That is evidence, not a Safari pass.
+
+## Nearer milestones that share the same machinery
+
+The documented big-app stops are the practical stepping stones toward any
+browser:
+
+- Firefox browser gate (`tests/firefox_gui.py`): mapped window, renderer IPC,
+  rendered and navigable local HTML.
+- Drawpile: null-adjacent write in `QBasicMutex::unlockInternal` after
+  `pthread_create` -- real bounded thread interleaving.
+- Audacity: null read in libc++ `__put_character_sequence` -- correct bounded
+  stream/locale path (`src/libsystem/cxx_locale.py`).
+- HandBrake: cumulative dispatch budget exhausted during startup.
+
+Finishing these strengthens exactly the subsystems Safari would need.
