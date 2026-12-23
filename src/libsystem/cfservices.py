@@ -428,11 +428,11 @@ class CFServices:
         d["value"] = text
 
     def api_CFStringIsEncodingAvailable(self, encoding, *_):
-        return int(encoding in (0x600, 0x08000100, 0x1c000100))
+        return int(encoding in (0x600, 0x0201, 0x08000100, 0x1c000100))
 
     def api_CFStringCreateWithBytes(self, alloc, buf, n, encoding, external, *_):
         self.alloc(alloc)
-        codecs = {0x600: "ascii", 0x08000100: "utf-8", 0x1c000100: "utf-32-le"}
+        codecs = {0x600: "ascii", 0x0201: "latin-1", 0x08000100: "utf-8", 0x1c000100: "utf-32-le"}
         need(encoding in codecs and not external and n <= 1 << 20,
              "Unsupported CF string byte conversion")
         if n and not buf:
@@ -459,8 +459,9 @@ class CFServices:
         return len(self.o.text(p).encode("utf-16-le")) // 2
 
     def api_CFStringGetCString(self, p, out, n, enc, *_):
-        need(enc in (0x08000100, 0x600), "Unsupported CF string encoding")
-        b = self.o.text(p).encode("utf-8" if enc == 0x08000100 else "ascii") + b"\0"
+        need(enc in (0x08000100, 0x600, 0x0201), "Unsupported CF string encoding")
+        codec = {0x08000100: "utf-8", 0x600: "ascii", 0x0201: "latin-1"}[enc]
+        b = self.o.text(p).encode(codec) + b"\0"
         if len(b) > n:
             return 0
         self.c.wr(out, b)
@@ -468,8 +469,15 @@ class CFServices:
 
     def api_CFStringCreateWithCString(self, a, p, enc, *_):
         self.alloc(a)
-        need(enc in (0x08000100, 0x600), "Unsupported CF encoding")
-        return self.o.string(self.c.string(p, 1 << 18))
+        need(enc in (0x08000100, 0x600, 0x0201), "Unsupported CF encoding")
+        codec = {0x08000100: "utf-8", 0x600: "ascii", 0x0201: "latin-1"}[enc]
+        for s, e, perm in self.c.regions:
+            if s <= p < e and perm & 1:
+                b = bytes(self.c.u.mem_read(p, min(1 << 18, e - p)))
+                i = b.find(0)
+                need(i >= 0, "Guest string too long")
+                return self.o.string(b[:i].decode(codec, "strict"))
+        raise Unsupported("Invalid string address")
 
     def api_CFGetTypeID(self, p, *_):
         for r in self.o.chain(self.o.classof(p)):
