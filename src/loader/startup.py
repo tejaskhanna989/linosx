@@ -236,6 +236,41 @@ class Startup:
                 return self.joined(start + p[len(tok) :], directory)
         raise Unsupported("Non-bundle search path: " + p)
 
+    def environment_paths(self):
+        # LC_DYLD_ENVIRONMENT from the main executable is dyld configuration,
+        # not host environment: resolve it only inside the app bundle and use
+        # it for dependency lookup. Never import it into the host process.
+        if getattr(self, "_env_paths", None) is None:
+            fw, lib = [], []
+            for e in self.main.dyld_env:
+                key, sep, value = e.partition("=")
+                if not sep or key not in ("DYLD_FRAMEWORK_PATH", "DYLD_LIBRARY_PATH"):
+                    continue
+                for item in value.split(":"):
+                    need(item, "Empty dyld search path")
+                    p = self.expand(item, self.main, True)
+                    (fw if key == "DYLD_FRAMEWORK_PATH" else lib).append(p)
+            self._env_paths = (tuple(dict.fromkeys(fw)), tuple(dict.fromkeys(lib)))
+        return self._env_paths
+
+    def environment_candidate(self, n, fw, lib):
+        # dyld searches DYLD_FRAMEWORK_PATH before a framework's install path
+        # and DYLD_LIBRARY_PATH before a dylib's. Return an existing member only.
+        i = n.find(".framework/")
+        if i >= 0:
+            name = n[:i].rsplit("/", 1)[-1] + ".framework"
+            tail = n[i + len(".framework"):]
+            candidates = [p + "/" + name + tail for p in fw]
+        else:
+            candidates = [p + "/" + n.rsplit("/", 1)[-1] for p in lib]
+        for p in candidates:
+            try:
+                self.files.member(p)
+            except FileNotFoundError:
+                continue
+            return p
+        return None
+
     def collect(self, m, parent, active):
         need(m.path not in active, "Dependency cycle unsupported")
         active = active | {m.path}
@@ -273,9 +308,12 @@ class Startup:
             elif n.startswith(("@loader_path/", "@executable_path/")):
                 paths = [self.expand(n, m)]
             elif system_name(n):
-                self.deferred_namespaces.add(n)
-                m.depmap[n] = n
-                continue
+                p = self.environment_candidate(n, *self.environment_paths())
+                if p is None:
+                    self.deferred_namespaces.add(n)
+                    m.depmap[n] = n
+                    continue
+                paths = [p]
             elif d.weak:
                 m.depmap[n] = None
                 continue
