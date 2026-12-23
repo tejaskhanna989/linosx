@@ -111,8 +111,13 @@ class Ports:
         c.check(address, 8, 2)
         hint = c.q(address)
         if flags & 1:
-            hint = 0
-        elif hint % PAGE or not corridor(hint, hint + length):
+            try:
+                result = self.k.avm.map(0, length, 3, 0x1002, 0xffffffff, 0)
+            except VMError:
+                return 3
+            c.pq(address, result)
+            return 0
+        if hint % PAGE or (mask and hint & mask):
             return 1  # KERN_INVALID_ADDRESS
         end = hint + length
         avm = self.k.avm.ranges
@@ -139,6 +144,8 @@ class Ports:
                 kept.append({"address": hex(hint), "bytes": length})
             c.pq(address, hint)
             return 0
+        if not corridor(hint, end):
+            return 1
         try:
             result = self.k.avm.map(
                 hint, length, 3, 0x1012 if flags & 0x4000 else 0x1002, 0xffffffff, 0
