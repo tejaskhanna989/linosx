@@ -814,9 +814,15 @@ class Cocoa:
                     return cl
         miss = getattr(self.g, "missing", None)
         pair = miss.by_addr.get(p & -0x10000) if miss else None
+        isa = 0
+        try:
+            isa = self.c.q(p)
+        except Exception:
+            isa = 0
         raise Unsupported(
             "Unmodeled Objective-C receiver "
             + hex(p)
+            + " isa=" + hex(isa)
             + (" (unresolved " + pair[0] + " " + pair[1] + ")" if pair else "")
         )
 
