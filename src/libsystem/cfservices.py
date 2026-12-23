@@ -434,7 +434,7 @@ class CFServices:
     def api_CFStringCreateWithBytes(self, alloc, buf, n, encoding, external, *_):
         self.alloc(alloc)
         codecs = {0x600: "ascii", 0x0201: "latin-1", 0x08000100: "utf-8", 0x1c000100: "utf-32-le"}
-        need(encoding in codecs and not external and n <= 1 << 20,
+        need(encoding in codecs and n <= 1 << 20,
              "Unsupported CF string byte conversion")
         if n and not buf:
             return 0
