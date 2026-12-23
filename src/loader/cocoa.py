@@ -1,8 +1,8 @@
 """Bounded multi-image macOS x86-64 Objective-C ABI. Guest method implementations are addresses in guest code; bounded ABI defaults are journaled separately from implemented behavior."""
 
-import struct, collections
+import struct, collections, plistlib
 from dataclasses import dataclass, field
-from macho import need, Unsupported
+from macho import need, Unsupported, SYS
 from cpu import IP, DI, SI, DX, SP, AX, X0
 
 OB = "/usr/lib/libobjc.A.dylib"
@@ -225,6 +225,19 @@ class Cocoa:
         self.handlers["NSError", False, "domain"] = lambda p, *_: self.string(
             self.obj[p]["domain"]
         )
+        self.bundles = {}
+        self.handlers["NSBundle", True, "mainBundle"] = self.main_bundle
+        self.handlers["NSBundle", True, "bundleWithIdentifier:"] = (
+            self.bundle_with_identifier
+        )
+        self.handlers["NSBundle", False, "bundlePath"] = self.bundle_path
+        self.handlers["NSBundle", False, "bundleIdentifier"] = lambda p, *_: self.string(
+            self.obj.get(p, {}).get("bundle_id", "")
+        )
+        self.handlers["NSProcessInfo", False, "arguments"] = self.process_arguments
+        # Signposts are a tracing facility; reporting them disabled is truthful
+        # and cannot silently drop a required result.
+        self.g.abi.functions[SYS, "_os_signpost_enabled"] = lambda *_: 0
         from drawing import Drawing
         from viewkit import Views
 
@@ -821,6 +834,67 @@ class Cocoa:
             "Expected NSString",
         )
         return self.obj[p]["value"]
+
+    def bundle_at(self, root, ident):
+        # Identities of bundles inside the application only; immortal so a
+        # guest retain/release pair cannot free a cached lookup result.
+        key = (root, ident)
+        if key not in self.bundles:
+            need(len(self.bundles) < 64, "Bundle identity budget")
+            self.bundles[key] = self.create(
+                self.names["NSBundle"],
+                immortal=True,
+                bundle_root=root,
+                bundle_id=ident,
+            )
+        return self.bundles[key]
+
+    def main_bundle(self, *_):
+        return self.bundle_at("", self.g.b.info.get("CFBundleIdentifier", ""))
+
+    def bundle_with_identifier(self, cls, ident, *_):
+        if not ident:
+            return 0
+        want = self.text(ident)
+        if want == self.g.b.info.get("CFBundleIdentifier"):
+            return self.main_bundle()
+        for path in list(self.g.mods):
+            i = path.find(".framework/")
+            if i < 0:
+                continue
+            root = path[:i] + ".framework"
+            for rel in (
+                root + "/Resources/Info.plist",
+                root + "/Versions/A/Resources/Info.plist",
+            ):
+                try:
+                    pl = plistlib.loads(self.g.b.read(rel, 1 << 20))
+                except (FileNotFoundError, OSError, ValueError):
+                    continue
+                if isinstance(pl, dict) and pl.get("CFBundleIdentifier") == want:
+                    return self.bundle_at(root, want)
+        return 0
+
+    def bundle_path(self, p, *_):
+        root = self.obj.get(p, {}).get("bundle_root", "")
+        base = self.g.vpath().removesuffix("/" + self.g.exepath)
+        return self.string(base + ("/" + root if root else ""))
+
+    def process_arguments(self, p, *_):
+        if not hasattr(self, "argument_array"):
+            n, av = self.g.argv[0], self.g.argv[1]
+            items = [
+                self.string(
+                    self.g.abi.cbytes(self.c.q(av + 8 * i)).decode(
+                        "utf-8", "replace"
+                    )
+                )
+                for i in range(min(n, 64))
+            ]
+            self.argument_array = self.create(
+                self.names["NSArray"], items=items, immortal=True
+            )
+        return self.argument_array
 
     def lookup(self, r, s, k):
         for x in self.chain(r):
