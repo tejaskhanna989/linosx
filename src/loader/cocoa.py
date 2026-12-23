@@ -1269,7 +1269,17 @@ class Cocoa:
         try:
             self.c.check(p, 1, 1)
         except Unsupported as error:
-            raise Unsupported("Unmodeled Objective-C receiver " + hex(p)) from error
+            miss = getattr(getattr(self.g, "abi", None), "missing", None)
+            pair = miss.by_addr.get(p & -0x10000) if miss else None
+            raise Unsupported(
+                "Unmodeled Objective-C receiver "
+                + hex(p)
+                + (
+                    " (unresolved " + pair[0] + " " + pair[1] + ")"
+                    if pair
+                    else ""
+                )
+            ) from error
         self.mapped_arc[operation] += 1
         if len(self.mapped_arc["samples"]) < 64:
             from fault_trace import peek
