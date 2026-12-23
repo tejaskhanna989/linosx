@@ -555,6 +555,17 @@ class Cocoa:
                     + self.ptrlist(m, "__objc_nlcatlist")
                 )
             )
+            intobj = m.sec.get("__objc_intobj")
+            if intobj:
+                a, n = intobj
+                iv = self.intobjs = getattr(self, "intobjs", {})
+                for off in range(0, n - 23, 24):
+                    p = a + off
+                    try:
+                        _, _, val = struct.unpack("<3Q", c.rd(p, 24))
+                        iv[p] = val
+                    except Exception:
+                        continue
             nmethods = 0
             ni = 0
             for p in cn:
@@ -786,6 +797,12 @@ class Cocoa:
             return self.classes[self.obj[p]["class"]]
         if self.blocks.recognize(p):
             return self.classes[self.blocks.md]
+        iv = getattr(self, "intobjs", None)
+        if iv and p in iv:
+            self.obj.setdefault(p, {"class": "NSNumber", "value": iv[p]})
+            cl = self.classes.get(self.names.get("NSNumber"))
+            if cl:
+                return cl
         miss = getattr(self.g, "missing", None)
         pair = miss.by_addr.get(p & -0x10000) if miss else None
         raise Unsupported(
