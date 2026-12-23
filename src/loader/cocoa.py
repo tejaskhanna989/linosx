@@ -192,6 +192,7 @@ class Cocoa:
         self.load_order = {}
         self.duplicates = []
         self.pending_cats = []
+        self.pending_classes = set()
         for name, parent in BASES.items():
             self.define(name, parent)
         from swift_objc import SwiftObjC
@@ -447,6 +448,16 @@ class Cocoa:
         )
         return len(i) + len(k)
 
+    def finalize_classes(self):
+        for addr in sorted(self.pending_classes):
+            r = self.classes.get(addr)
+            if not r or r.realized:
+                continue
+            self.unavailable.add(addr)
+            self.skipped("unresolved superclass", r.name)
+            self.names.pop(r.name, None)
+        self.pending_classes.clear()
+
     def retry_categories(self, final=False):
         keep = []
         for m, name, cl, im, cm in self.pending_cats:
@@ -639,19 +650,29 @@ class Cocoa:
 
         def finish(r, chain):
             if r.realized or r.addr in checked or r.addr in self.unavailable:
+                self.pending_classes.discard(r.addr)
                 return
             need(r.addr not in chain and len(chain) < 64, "Invalid class hierarchy")
             base = self.classes.get(r.parent)
             if r.parent in self.unavailable:
                 self.unavailable.add(r.addr)
+                self.pending_classes.discard(r.addr)
                 self.skipped("quarantined superclass", r.name)
                 return
-            need(base or not r.parent, "Unprovided superclass of " + r.name)
+            if r.parent and base is None:
+                # The superclass may belong to an image loaded in a later
+                # dependency group. Retry after each group; finalize quarantines.
+                self.pending_classes.add(r.addr)
+                return
             shift = 0
             if base:
                 finish(base, chain | {r.addr}) if base.guest else None
+                if base.addr in self.pending_classes:
+                    self.pending_classes.add(r.addr)
+                    return
                 if base.addr in self.unavailable or not base.realized:
                     self.unavailable.add(r.addr)
+                    self.pending_classes.discard(r.addr)
                     self.skipped("unavailable parent " + base.name, r.name)
                     return
                 alignment = max(
@@ -667,9 +688,19 @@ class Cocoa:
                 self.swift.edge(r, *tagged[r.addr])
             r.realized = True
             checked.add(r.addr)
+            self.pending_classes.discard(r.addr)
 
         for r in fresh:
             finish(r, set())
+        while True:
+            pending = [r for r in fresh if r.addr in self.pending_classes]
+            if not pending:
+                break
+            n = len(self.pending_classes)
+            for r in pending:
+                finish(r, set())
+            if len(self.pending_classes) >= n:
+                break
         for r in fresh:
             if r.addr in self.unavailable:
                 self.names.pop(r.name, None)

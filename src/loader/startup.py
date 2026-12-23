@@ -192,6 +192,7 @@ class Startup:
                     yield fn
 
     def finalize(self):
+        self.objc.finalize_classes()
         self.objc.retry_categories(final=True)
         self.abi.finalize()
         for fn in reversed(self.terminators):
