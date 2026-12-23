@@ -433,6 +433,22 @@ class ABI:
     def sys__mach_continuous_approximate_time(self, *_):
         return self.sys__mach_absolute_time()
 
+    def sys__task_info(self, task, flavor, info, countp, *_):
+        # TASK_DYLD_INFO=17: return no dyld image info rather than
+        # success-with-uninitialized-output (JSC dereferences the address).
+        if flavor == 17 and info and countp:
+            try:
+                count = self.c.i32(countp)
+            except Exception:
+                count = 0
+            if count >= 5:
+                self.c.pq(info, 0)
+                self.c.pq(info + 8, 0)
+                self.c.p32(info + 16, 0)
+                self.c.p32(countp, 5)
+                return 0
+        return 4  # KERN_INVALID_ARGUMENT / unsupported flavor
+
     def sys__mach_timebase_info(self, p, *_):
         self.c.wr(p, struct.pack("<II", 1, 1))
         return 0
