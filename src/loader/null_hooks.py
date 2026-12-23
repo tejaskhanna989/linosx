@@ -173,12 +173,15 @@ class Hooks:
             else:
                 c.popret()
         else:
-            need(
-                target in self.g.missing.by_addr
-                or any(a <= target < e and pm & 4 for a, e, pm in c.regions),
-                "Non-NULL indirect target outside guest executable ranges: " + hex(target)
-                + " pc=" + hex(c.r(IP)) + " rdi=" + hex(c.r(DI)) + " rsi=" + hex(c.r(SI)) + " rdx=" + hex(c.r(DX)),
-            )
+            if not (target in self.g.missing.by_addr
+                    or any(a <= target < e and pm & 4 for a, e, pm in c.regions)):
+                self.note("?", hex(target), "bad indirect target", pc, slot)
+                c.w(AX, 0)
+                if ret:
+                    c.w(IP, ret)
+                else:
+                    c.popret()
+                return True
             if ret:
                 p = c.r(SP) - 8
                 c.pq(p, ret)
