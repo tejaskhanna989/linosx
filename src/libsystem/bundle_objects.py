@@ -23,7 +23,9 @@ class Bundles:
         h["NSBundle", True, "mainBundle"] = (
             lambda *_: o.foundation.singleton(o.names["NSBundle"])
         )
-        h["NSBundle", True, "bundleWithIdentifier:"] = self.identifier
+        h["NSBundle", True, "bundleWithIdentifier:"] = (
+            lambda _, key, *a: self.identifier(key, *a)
+        )
         for s, f in {
             "bundlePath": lambda p, *_: o.string(self.path(p)),
             "resourcePath": lambda p, *_: o.string(self.path(p) + ("/Resources" if self.path(p).endswith(".framework") else "/Contents/Resources")),
