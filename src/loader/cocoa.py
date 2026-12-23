@@ -190,10 +190,9 @@ class Cocoa:
         self.zcache = c.alloc(32)
         self.stat = {}
         self.load_order = {}
-        self.base_classes = set()
+        self.duplicates = []
         for name, parent in BASES.items():
             self.define(name, parent)
-            self.base_classes.add(self.names[name])
         from swift_objc import SwiftObjC
 
         self.swift = SwiftObjC(self)
@@ -301,14 +300,16 @@ class Cocoa:
     def register(self, r):
         existing = self.names.get(r.name)
         # A modeled base identity and a real class from a bundled framework can
-        # share a name. Keep the base as the canonical name (slots bound during
-        # earlier image loads already hold its address) and admit the real
-        # class under its own isa/metaclass addresses.
-        shadow = existing is not None and existing in self.base_classes
+        # share a name. Darwin's runtime also permits two images to implement
+        # the same class name (it logs a warning and keeps one). Keep the first
+        # name binding and register every real class by its own isa/metaclass
+        # address so instances of either remain dispatchable.
+        if existing is not None and existing != r.addr and len(self.duplicates) < 512:
+            self.duplicates.append(
+                {"name": r.name, "kept": hex(existing), "also": hex(r.addr)}
+            )
         need(
-            r.addr not in self.classes
-            and r.meta not in self.metas
-            and (existing is None or shadow),
+            r.addr not in self.classes and r.meta not in self.metas,
             f"Duplicate Objective-C class {r.name} at {hex(r.addr)}"
             f" (known {hex(existing or 0)})",
         )

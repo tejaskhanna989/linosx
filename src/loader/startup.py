@@ -736,6 +736,7 @@ class Startup:
                 "kvo": dict(self.objc.kvo.stats, active=len(self.objc.kvo.rows)),
                 "dispatch_detail": dict(self.objc.dispatch_stats),
                 "opaque_external_classes": sorted(self.objc.external_classes),
+                "duplicate_classes": self.objc.duplicates,
                 "load_methods_returned": self.objc.loads,
                 "unique_selectors": len(self.objc.selectors),
                 "uncaught_handler": hex(self.objc.exception),
