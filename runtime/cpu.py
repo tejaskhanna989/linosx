@@ -1,5 +1,5 @@
 from image import demand, Unsupported, u32, u64
-import math, struct, time
+import math, os, struct, time
 from native import Space, NativeError, AX, DI, SI, DX, CX, SP, IP, X0
 
 R8, R9 = 8, 9
@@ -60,6 +60,7 @@ class CPU:
             return None  # guarded NULL call handled; keep executing
         if hooks is not None:
             near = [hex(x) for x in (pc - 1, pc + 1) if x in hooks.sites]
+            prev = max((x for x in hooks.sites if x < pc), default=0)
             try:
                 around = self.rd(pc - 1, 3).hex()
             except Unsupported:
@@ -70,6 +71,10 @@ class CPU:
                 + str(len(hooks.sites))
                 + " bytes="
                 + around
+                + " prev="
+                + hex(pc - prev if prev else 0)
+                + " pid="
+                + str(os.getpid())
                 + (" near=" + ",".join(near) if near else ""),
             )
         return self.calls.get(pc, "<unknown guest breakpoint>")
