@@ -190,8 +190,10 @@ class Cocoa:
         self.zcache = c.alloc(32)
         self.stat = {}
         self.load_order = {}
+        self.base_classes = set()
         for name, parent in BASES.items():
             self.define(name, parent)
+            self.base_classes.add(self.names[name])
         from swift_objc import SwiftObjC
 
         self.swift = SwiftObjC(self)
@@ -297,19 +299,25 @@ class Cocoa:
         )
 
     def register(self, r):
+        existing = self.names.get(r.name)
+        # A modeled base identity and a real class from a bundled framework can
+        # share a name. Keep the base as the canonical name (slots bound during
+        # earlier image loads already hold its address) and admit the real
+        # class under its own isa/metaclass addresses.
+        shadow = existing is not None and existing in self.base_classes
         need(
-            r.name not in self.names
-            and r.addr not in self.classes
-            and r.meta not in self.metas,
+            r.addr not in self.classes
+            and r.meta not in self.metas
+            and (existing is None or shadow),
             f"Duplicate Objective-C class {r.name} at {hex(r.addr)}"
-            f" (known {hex(self.names.get(r.name, 0))}"
-            f" via {self.external_classes.get(r.name, 'registered')})",
+            f" (known {hex(existing or 0)})",
         )
         # Static class tables in large engines (WebKit plus Safari) exceed the
         # historical 8192. This is an address-space-bound registration table,
         # not a per-run object allocation.
         need(len(self.names) < 65536, "Objective-C class table full")
-        self.names[r.name] = r.addr
+        if existing is None:
+            self.names[r.name] = r.addr
         self.classes[r.addr] = r
         self.metas[r.meta] = r
 
