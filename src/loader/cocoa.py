@@ -167,7 +167,7 @@ class Cocoa:
         self.optional = []
         self.unavailable = set()
         self.proto_types = {}
-        self.external_classes = set()
+        self.external_classes = {}
         self.names = {}
         self.classes = {}
         self.metas = {}
@@ -302,7 +302,8 @@ class Cocoa:
             and r.addr not in self.classes
             and r.meta not in self.metas,
             f"Duplicate Objective-C class {r.name} at {hex(r.addr)}"
-            f" (known {hex(self.names.get(r.name, 0))})",
+            f" (known {hex(self.names.get(r.name, 0))}"
+            f" via {self.external_classes.get(r.name, 'registered')})",
         )
         # Static class tables in large engines (WebKit plus Safari) exceed the
         # historical 8192. This is an address-space-bound registration table,
@@ -339,7 +340,7 @@ class Cocoa:
                 # An opaque external Class identity can participate in linking
                 # and class lookup; do not synthesize arbitrary methods/ivars.
                 self.define(name, None, 8, opaque=True)
-                self.external_classes.add(name)
+                self.external_classes[name] = lib
             r = self.classes.get(self.names.get(name))
             if (
                 r
