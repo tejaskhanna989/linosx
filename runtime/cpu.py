@@ -60,10 +60,16 @@ class CPU:
             return None  # guarded NULL call handled; keep executing
         if hooks is not None:
             near = [hex(x) for x in (pc - 1, pc + 1) if x in hooks.sites]
+            try:
+                around = self.rd(pc - 1, 3).hex()
+            except Unsupported:
+                around = "unmapped"
             return self.calls.get(
                 pc,
                 "<unknown guest breakpoint> sites="
                 + str(len(hooks.sites))
+                + " bytes="
+                + around
                 + (" near=" + ",".join(near) if near else ""),
             )
         return self.calls.get(pc, "<unknown guest breakpoint>")
