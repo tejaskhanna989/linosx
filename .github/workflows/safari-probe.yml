@@ -65,8 +65,20 @@ jobs:
 
             "$LINOSX_BIN/linosx" --info "$APP" > "$LOGDIR/info.txt" 2>&1
             echo "info exit: $?" >> "$LOGDIR/info.txt"
-            timeout 180 "$LINOSX_BIN/linosx" --report "$LOGDIR/safari-launch.json" "$APP" > "$LOGDIR/launch.txt" 2>&1
-            echo "launch exit: $?" >> "$LOGDIR/launch.txt"
+            "$LINOSX_BIN/linosx" --report "$LOGDIR/safari-launch.json" "$APP" > "$LOGDIR/launch.txt" 2>&1 & lp=$!
+            for i in {1..60}; do
+              kill -0 $lp 2>/dev/null || break
+              echo "--- sample $i at ${SECONDS}s ---" >> "$LOGDIR/windows.txt"
+              xwininfo -root -tree >> "$LOGDIR/windows.txt" 2>&1
+              sleep 5
+            done
+            if kill -0 $lp 2>/dev/null; then
+              echo "launcher still running after ${SECONDS}s; terminating" >> "$LOGDIR/launch.txt"
+              kill -TERM $lp 2>/dev/null || :
+              sleep 2
+              kill -KILL $lp 2>/dev/null || :
+            fi
+            wait $lp; echo "launch exit: $?" >> "$LOGDIR/launch.txt"
             cp "$XDG_RUNTIME_DIR/linosx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
           '
       - name: Upload probe logs even on failure
