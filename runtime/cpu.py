@@ -65,6 +65,21 @@ class CPU:
                 around = self.rd(pc - 1, 3).hex()
             except Unsupported:
                 around = "unmapped"
+            regs = ""
+            try:
+                regs = " rdi=%#x rsi=%#x rdx=%#x rcx=%#x r8=%#x r9=%#x rsp=%#x" % (
+                    self.r(DI), self.r(SI), self.r(DX), self.r(CX), self.r(R8), self.r(R9), self.r(SP))
+            except Exception:
+                pass
+            stack = ""
+            try:
+                sp = self.r(SP)
+                words = []
+                for i in range(8):
+                    words.append(hex(u64(self.rd(sp + i * 8, 8))))
+                stack = " stack=" + ",".join(words)
+            except Exception:
+                pass
             return self.calls.get(
                 pc,
                 "<unknown guest breakpoint> sites="
@@ -82,7 +97,9 @@ class CPU:
                     and pc in hooks.g.pages.written
                     else 0
                 )
-                + (" near=" + ",".join(near) if near else ""),
+                + (" near=" + ",".join(near) if near else "")
+                + regs
+                + stack,
             )
         return self.calls.get(pc, "<unknown guest breakpoint>")
 
