@@ -1098,16 +1098,28 @@ class ABI:
             return b""
         need(0 < n <= 1 << 20, "C string budget")
         c = self.c
-        for a, e, pm in c.regions:
-            if pm & 1 and a <= p < e:
-                bs = c.rd(p, min(n, e - p))
-                i = bs.find(b"\0")
-                need(
-                    i >= 0 or (not require and len(bs) == n),
-                    f"Unterminated C string at {hex(p)} (n={n}) in {hex(a)}..{hex(e)}",
-                )
-                return bs[:i] if i >= 0 else bs
-        raise Unsupported("Invalid C string pointer")
+        start, out = p, b""
+        while len(out) < n:
+            # A C string is not confined to one mapping: continue through any
+            # adjacent readable region, exactly as guest memory would.
+            region = next(
+                ((a, e) for a, e, pm in c.regions if pm & 1 and a <= p < e), None
+            )
+            if region is None:
+                need(out, f"Invalid C string pointer {hex(start)}")
+                break
+            a, e = region
+            bs = c.rd(p, min(n - len(out), e - p))
+            i = bs.find(b"\0")
+            if i >= 0:
+                return out + bs[:i]
+            out += bs
+            p = e
+        need(
+            not require,
+            f"Unterminated C string at {hex(start)} (n={n})",
+        )
+        return out
 
     def sys__strdup(self, p, *_):
         # strdup preserves arbitrary C bytes, not just valid UTF-8. Its result
