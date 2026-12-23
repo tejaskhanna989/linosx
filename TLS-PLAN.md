@@ -39,3 +39,15 @@ execution.
 
 Phases 2-3 are guest-state work validated through CI. Phase 4 is the
 safety-critical native change.
+
+## Phase 2 status
+
+- Each guest thread now owns a bounded, zeroed 64 KiB TLS block and the
+  launch report exposes its `thread_pointer` (`runtime/threads.py`,
+  `src/loader/startup.py`).
+- Validated by the full Arch CI suite (GCC and Clang 11/11 CTests, X11
+  fixtures); publisher and Firefox baseline keep their pre-existing failures.
+- Note for Phase 4: the observed `%gs:0x2f0` access is libc++/WTF's own
+  thread-local malloc cache, and the guest code initializes it when it reads
+  zero. Installing the zeroed block as the GS base is therefore the first
+  thing to try, before per-image static TLS offsets are needed.
