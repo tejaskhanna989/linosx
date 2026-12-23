@@ -131,6 +131,23 @@ Implication: the realistic first CI milestone is to cache the extracted
 single launch attempt whose report identifies the first missing dependency.
 That is evidence, not a Safari pass.
 
+## Measured launch chain (2026-12-23)
+
+Each line is a real stop from a CI probe of the staged app, followed by a
+general loader fix; none of these is a Safari pass.
+
+| Stop | Fix |
+| --- | --- |
+| `Unimplemented load command 0x1e` (`LC_SEGMENT_SPLIT_INFO`) | tolerate split info, code-sign DRs and linker optimization hints |
+| `Unimplemented load command 0x14` (`LC_SUB_CLIENT`) | tolerate umbrella/prebinding metadata commands |
+| `Unsupported segment layout` (JavaScriptCore) | accept `__DATA_DIRTY` like `__DATA` |
+| `Non-bundle re-export not implemented` (libobjc re-exporting libc++ `std::__1::ignore`) | defer non-module re-exports to the ABI binding path |
+| `Too many external imports` | bounded deferred-import table raised 4096 to 8192 |
+| `_SafariMain` returned 0 without a window | honor `LC_DYLD_ENVIRONMENT` framework/library paths inside the bundle |
+
+The launch now loads the bundled Safari, SafariShared and JavaScriptCore
+frameworks. The window, renderer and JIT gates remain far away.
+
 ## Nearer milestones that share the same machinery
 
 The documented big-app stops are the practical stepping stones toward any
