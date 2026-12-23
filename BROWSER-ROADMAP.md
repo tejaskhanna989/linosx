@@ -144,6 +144,11 @@ general loader fix; none of these is a Safari pass.
 | `Non-bundle re-export not implemented` (libobjc re-exporting libc++ `std::__1::ignore`) | defer non-module re-exports to the ABI binding path |
 | `Too many external imports` | bounded deferred-import table raised 4096 to 8192 |
 | `_SafariMain` returned 0 without a window | honor `LC_DYLD_ENVIRONMENT` framework/library paths inside the bundle |
+| macOS-compatibility alert instead of a window | `LINOSX_GUEST_VERSION` declared-version override (26.4 for this probe only) |
+
+The version override is a declaration, not support: LinOSX still implements a
+10.15-era ABI, and the report records the app's own `LSMinimumSystemVersion`.
+Nothing is claimed to work merely because the alert is bypassed.
 
 The launch now loads the bundled Safari, SafariShared and JavaScriptCore
 frameworks. The window, renderer and JIT gates remain far away.
