@@ -148,6 +148,14 @@ general loader fix; none of these is a Safari pass.
 The launch now loads the bundled Safari, SafariShared and JavaScriptCore
 frameworks. The window, renderer and JIT gates remain far away.
 
+A full Intel-slice scan of the 53 Mach-O files in the app shows 245 unique
+direct dependencies and completes the load-command picture: every command
+they use is now either modeled or explicitly tolerated (the remaining frequent
+ones are `LC_LOAD_DYLIB`, `LC_LOAD_WEAK_DYLIB`, `LC_REEXPORT_DYLIB`,
+`LC_DYLD_INFO_ONLY`, `LC_DYLD_EXPORTS_TRIE`, `LC_DYLD_CHAINED_FIXUPS`,
+`LC_DYLD_ENVIRONMENT`, `LC_RPATH`, `LC_MAIN` and the metadata commands). The one
+nonstandard segment was `__DATA_DIRTY`.
+
 ## Nearer milestones that share the same machinery
 
 The documented big-app stops are the practical stepping stones toward any
