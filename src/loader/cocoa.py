@@ -133,7 +133,7 @@ BASES = {
 }
 
 
-@dataclass
+@dataclass(unsafe_hash=True)
 class Class:
     name: str
     addr: int
