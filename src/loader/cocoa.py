@@ -832,7 +832,14 @@ class Cocoa:
             p in self.obj
             and "value" in self.obj[p]
             and isinstance(self.obj[p]["value"], str),
-            "Expected NSString",
+            (
+                "Expected NSString at "
+                + hex(p)
+                + " isa="
+                + hex(self.c.q(p))
+                if any(a <= p < e for a, e, pm in self.c.regions if pm & 1)
+                else "Expected NSString at unmapped " + hex(p)
+            ),
         )
         return self.obj[p]["value"]
 
