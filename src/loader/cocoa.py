@@ -804,8 +804,18 @@ class Cocoa:
             self.strs[s] = self.create(self.names["NSString"], value=s, immortal=True)
         return self.strs[s]
 
+    def constant_string(self, p):
+        # Static NSConstantString has the CFString constant layout (isa, flags,
+        # bytes, length) but lives in a data segment, not the __cfstring set.
+        try:
+            return self.c.q(p) == self.names["NSConstantString"]
+        except Unsupported:
+            return False
+
     def text(self, p):
-        if p in self.cf:
+        if p in self.cf or (
+            p not in self.obj and self.constant_string(p)
+        ):
             c = self.c
             f = c.i32(p + 8)
             a = c.q(p + 16)
