@@ -532,7 +532,7 @@ class Cocoa:
                             r.ivars[c.string(nm, 256)] = (
                                 o,
                                 w,
-                                c.string(ty, 8192) if ty else "",
+                                c.string(ty, 65536) if ty else "",
                             )
                             ni += 1
                     prot = c.q(ro + 40)
