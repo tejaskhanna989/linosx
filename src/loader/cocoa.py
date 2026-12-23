@@ -224,6 +224,12 @@ class Cocoa:
         from platform_cf import PlatformCF
 
         self.platform = PlatformCF(self)
+        for _sel in ("intValue","integerValue","longLongValue","unsignedLongLongValue","unsignedIntegerValue","charValue","shortValue"):
+            self.handlers["NSNumber", False, _sel] = lambda p, _s=_sel: int(self.obj[p].get("value", 0))
+        for _sel in ("boolValue",):
+            self.handlers["NSNumber", False, _sel] = lambda p, _s=_sel: int(bool(self.obj[p].get("value", 0)))
+        for _sel in ("floatValue","doubleValue"):
+            self.handlers["NSNumber", False, _sel] = lambda p, _s=_sel: float(self.obj[p].get("value", 0))
         self.handlers["NSError", False, "code"] = lambda p, *_: self.obj[p]["code"]
         self.handlers["NSError", False, "domain"] = lambda p, *_: self.string(
             self.obj[p]["domain"]
