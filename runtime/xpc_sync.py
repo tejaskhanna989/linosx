@@ -111,8 +111,11 @@ class Sync:
 
     def api_dictionary_get_value(self, p, key, *_):
         v = self.d(p).get(self.key(key))
-        if isinstance(v, dict) and "xpc" in v:
-            return v
+        # if we stored an xpc object pointer/id, return it
+        if isinstance(v, dict) and "value" in v:
+            return int(v["value"])
+        if isinstance(v, dict) and "connection" in v:
+            return int(v["connection"])
         return 0
 
     def api_dictionary_get_remote_connection(self, p, *_):

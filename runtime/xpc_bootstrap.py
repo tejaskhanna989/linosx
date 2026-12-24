@@ -22,6 +22,12 @@ def _serve(fd, name):
             msg = {"op": "bad"}
         # minimal bootstrap ack; real WebKit protocol not implemented yet
         reply = {"code": 0}
+        if isinstance(msg, dict):
+            if "message-name" in msg:
+                reply["message-name"] = msg["message-name"]
+            # common bootstrap fields WebKit may probe
+            reply["process-identifier"] = int(os.getpid())
+            reply["version"] = 1
         try:
             s.sendall(encode(reply))
         except Exception:
