@@ -1061,6 +1061,17 @@ class ABI:
                 return self.opaque[key]
         return 0
 
+    def sys___sl_dlopen(self, *_a):
+        return 1
+
+    def sys___sl_dlopen_audited(self, *_a):
+        return 1
+
+    def sys___sl_dlsym(self, handle, name, *_a):
+        k = "sl_stub_ret0"
+        self.binds.setdefault(k, lambda *_: 0)
+        return self.c.gate(k)
+
     def sys___dyld_register_func_for_add_image(self, f, *_):
         if not f:
             return self.g.hooks.note(
