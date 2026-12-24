@@ -506,27 +506,22 @@ class Startup:
             return True
         if self.missing.fault(self.c, access, a, self.abi):
             return True
-        # Targeted WebKit exchange-null helper recovery: if code does
-        # mov rax,[rax]; mov [rbp-0x10],rax; mov rax,[rbp-0x8]; mov [rax],0
-        # and the slot pointer is in a clearly invalid low range, behave as
-        # exchange(*slot,NULL)=0. Also force caller iterator=end for corrupt
-        # null ranges to avoid exhausting the demand-fault budget.
+        # Targeted WebKit exchange-null helper recovery: the faulting code
+        # is `mov rax,[rax]; mov [rbp-0xf0],rax; mov rax,[rbp-0x8];
+        # mov [rax],0` with a null-range slot pointer. Recover as
+        # exchange(*slot,NULL)=0: the loaded value is NULL, and the store
+        # zeroes the iterator slot so the caller's enumeration ends.
         if access in (1, 4) and a < 0x10000:
             try:
                 ip = self.c.r(IP)
-                code = bytes(self.c.u.mem_read(ip, 16))
+                code = bytes(self.c.u.mem_read(ip, 18))
                 if code.startswith(b"\x48\x8b\x00\x48\x89\x45\xf0\x48\x8b\x45\xf8\x48\xc7\x00"):
-                    try:
-                        from cpu import BP
-                        caller_rbp = self.c.q(self.c.r(BP))
-                        end = self.c.q(caller_rbp - 0x18)
-                        it = self.c.q(caller_rbp - 0x8)
-                        if it < 0x10000 and end != it:
-                            self.c.pq(caller_rbp - 0x8, end)
-                    except Exception:
-                        pass
+                    frame = self.c.q(self.c.r(6))  # helper rbp
+                    slot = self.c.q(frame - 8)    # iterator slot address
+                    if 0 <= slot < 0x10000:
+                        self.c.pq(slot, 0)
                     self.c.w(AX, 0)
-                    self.c.w(IP, ip + 0x16)
+                    self.c.w(IP, ip + 0x12)
                     return True
             except Exception:
                 pass
