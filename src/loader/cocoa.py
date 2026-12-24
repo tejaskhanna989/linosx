@@ -1083,6 +1083,14 @@ class Cocoa:
         self.initialize(r)
         k = p in self.classes or p in self.metas
         self.counts[(r.name, s)] += 1
+        if k and r.name == "WBSKeyBagLockStatusManager":
+            if not hasattr(self, '_kbmgr_obj'):
+                n = self.names.get(r.name)
+                self._kbmgr_obj = self.create(n, immortal=True) if n else 0
+            if s in ("new", "alloc", "allocWithZone:"):
+                pass
+            else:
+                return self._kbmgr_obj
         imp, f = (
             self.resolve_method(start or r, s, k, stret)
             if start or not supermode
