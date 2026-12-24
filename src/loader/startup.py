@@ -508,8 +508,9 @@ class Startup:
             return True
         # Targeted WebKit exchange-null helper recovery: if code does
         # mov rax,[rax]; mov [rbp-0x10],rax; mov rax,[rbp-0x8]; mov [rax],0
-        # and rax is NULL, behave as exchange(NULL,NULL)=0.
-        if access in (1, 4) and a == 0:
+        # and the slot pointer is in a clearly invalid low range, behave as
+        # exchange(*slot,NULL)=0 to survive broken null ranges.
+        if access in (1, 4) and a < 0x10000:
             try:
                 ip = self.c.r(IP)
                 code = bytes(self.c.u.mem_read(ip, 16))
