@@ -61,7 +61,24 @@ class StartupCPU(CPU):
                 try:
                     self.reason = self.native_step()
                 except NativeError as e:
-                    raise Unsupported(f"Guest stopped at {self.r(IP):#x}: {e}") from e
+                    ip = self.r(IP)
+                    msg = str(e)
+                    if ip == 0 and "execute fault" in msg:
+                        rec = self.counts.get("<null-call-recovery>", 0)
+                        if rec < 64:
+                            self.counts["<null-call-recovery>"] = rec + 1
+                            try:
+                                sp = self.r(7)
+                                ret = int.from_bytes(self.u.mem_read(sp, 8), "little")
+                                self.w(7, sp + 8)
+                                self.w(IP, ret)
+                                self.w(AX, 0)
+                                import os as _os
+                                _os.write(2, ("LINOSX-DBG nullcall ret=%s count=%s\n" % (hex(ret), rec+1)).encode())
+                                continue
+                            except Exception:
+                                pass
+                    raise Unsupported(f"Guest stopped at {ip:#x}: {e}") from e
                 n = self.reason
                 sample.sample(n, i, time_left)
                 if n is None and hasattr(self, "block_limit") and self.r(IP):
