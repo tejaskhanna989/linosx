@@ -190,6 +190,11 @@ class Sync:
             os.write(2, ("LINOSX-DBG xpc_sync create name=%r exe=%r\n" % (n, exe)).encode())
         except Exception:
             pass
+        # returning a real object but no working transport leads to bad-state
+        # assertions; keep object for now but do not auto-launch on activate
+        # unless explicitly enabled.
+        if n.startswith("com.apple.WebKit.") and not os.environ.get("LINOSX_XPC_LAUNCH_WEBKIT"):
+            self.o.obj[p]["no_launch"] = True
         return p
 
     def api_connection_create_mach_service(self, name, queue, flags, *_):
@@ -321,7 +326,7 @@ class Sync:
         v = self.o.obj.get(p, {})
         if p in self.socks or v.get("xpc") == "connection":
             v["active"] = True
-            if v.get("name", "").startswith("com.apple.WebKit."):
+            if v.get("name", "").startswith("com.apple.WebKit.") and not v.get("no_launch"):
                 self._launch_webkit_service(v)
 
     api_connection_resume = api_connection_activate
