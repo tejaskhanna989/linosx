@@ -1,0 +1,64 @@
+# Safari on LinOSX - 20 Phases (measured)
+
+Goal: run real Safari Technology Preview (STP) on LinOSX with a mapped, rendered
+window and basic navigation. No phase is "done" without probe/CI evidence.
+Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e5188d452`.
+
+## Phase map
+
+1. **Baseline harness (STARTED)**
+   - Exit: CI probe runs STP (`--info` + bounded launch), uploads `safari-launch.json`/logs/window pngs, and records a measured stop point.
+   - Evidence: `.github/workflows/safari-probe.yml` green artifact run.
+2. **Loader/ABI bring-up to NSApplicationMain**
+   - Exit: probe reaches `AppKit:_NSApplicationMain` / WebKit init without loader/reloc/symbol faults.
+3. **CoreFoundation/ObjC runtime compatibility**
+   - Exit: no crashes in CF string/number/collection/objc dispatch for startup path (measured by advancing past current class/selector stops).
+4. **Process/bootstrap prerequisites**
+   - Exit: `task_info`, mach ports/bootstrap, dyld path queries, prefs/users defaults paths behave enough for app startup.
+5. **Filesystem/preferences/profile plumbing**
+   - Exit: Safari reads/writes expected profile/preferences paths under guest home without invalid-path hard stops.
+6. **XPC bootstrap for single-process bring-up**
+   - Exit: minimal xpc/bootstrap calls used during startup return safe modeled results (no hard crash).
+7. **AppKit app lifecycle/window creation**
+   - Exit: NSApplication finishes launch and creates a native window object; no crash before window mapping.
+8. **WindowServer/X11 surface mapping**
+   - Exit: a real X11 window is mapped for Safari (visible in probe window list/screenshot evidence).
+9. **View/graphics stack bring-up**
+   - Exit: CoreAnimation/CG/Metal fallback paths produce a non-empty rendered frame (screenshot evidence).
+10. **WebKit process model decision point**
+    - Exit: measured choice documented: single-process fallback mode or real WebContent/Network/GPU helper launch; required XPC services enumerated.
+11. **WebContent helper launch**
+    - Exit: WebContent XPC service process starts (or equivalent in-process mode chosen) with bootstrap handshake evidence.
+12. **Network helper launch**
+    - Exit: Networking XPC service starts/handshakes; no crash on initial network stack init.
+13. **GPU/helper or in-process compositing path**
+    - Exit: GPU process or in-process compositing path initialized; rendering commands reach surface path.
+14. **JIT/WX memory policy (measured, bounded)**
+    - Exit: JSC/WK JIT-required memory transitions work under explicit policy (no silent RX bypass), with tests.
+15. **IPC message fidelity**
+    - Exit: required XPC/Mach messages for load/navigation/render handshake implemented (evidence: message trace).
+16. **First page load (`about:blank`/data URL)**
+    - Exit: load a local/data page and observe rendered DOM content/screenshot change.
+17. **Input/navigation**
+    - Exit: URL/navigation + basic keyboard/mouse input events reach page/view (evidence: screenshot/log).
+18. **Stability & crash triage loop**
+    - Exit: 3 consecutive CI probe runs reach same milestone without new fatal stops.
+19. **Real-site smoke (bounded)**
+    - Exit: load a simple HTTPS page under controlled network policy; capture evidence/limits.
+20. **"Safari runs" acceptance gate**
+    - Exit: reproducible CI evidence of mapped rendered Safari window, successful basic navigation, and documented limits; only then claim "Safari runs (basic)".
+
+## Current measured status (2026-12-24, `safari-loadcmd`)
+
+- Phase 1: **in progress/mostly complete** (probe + artifacts exist).
+- Phase 2-5: **partial** (reaches NSApplicationMain/WebKit init and real Safari os_log: History, StartPage, Automation/WebDriver; still crashing later).
+- Phase 6+: **not started/blocked** by WebKit process/context + window/compositor + JIT/WX gaps.
+- Latest measured stop: `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper called by `0x2316a9430` (broken begin==0/end!=0 range) during process-context creation.
+
+## Phase 1 execution checklist
+
+- [x] STP media hashed and staged from release asset in CI.
+- [x] `safari-probe.yml` runs info + bounded launch on Xvfb.
+- [x] Probe uploads `safari-launch.json`, `launch.txt`, `xvfb.log`, window screenshot.
+- [ ] Add explicit "phase/stop" summary fields to probe summary output.
+- [ ] Keep a running stop table in `BROWSER-ROADMAP.md` for each probe.

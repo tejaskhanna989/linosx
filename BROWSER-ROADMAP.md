@@ -178,3 +178,11 @@ browser:
 - HandBrake: cumulative dispatch budget exhausted during startup.
 
 Finishing these strengthens exactly the subsystems Safari would need.
+
+## Current status (2026-12-24, `safari-loadcmd`)
+
+Safari probe (`safari-probe.yml`) now reaches real STP startup (os_log: History, StartPage, Automation/WebDriver) but **no mapped/rendered window**.
+
+Latest measured stop (probe 51520012939): `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper (`0x2300ff0b0`) called by `WebKit 0x2316a9430` with broken `begin==0/end!=0` range during `+[ProcessContext createContextFromConfiguration:]` / WebKit process-context creation.
+
+Phase plan: see `SAFARI-PHASES.md` (20 phases). Phase 1 harness is active; phases 2-5 partially advanced; phases 6+ blocked by WebKit process/XPC/launchd, JIT/WX, and window-server/AppKit gaps.

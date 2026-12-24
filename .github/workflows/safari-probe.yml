@@ -82,6 +82,7 @@ jobs:
             fi
             wait $lp; echo "launch exit: $?" >> "$LOGDIR/launch.txt"
             cp "$XDG_RUNTIME_DIR/linosx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
+            python3 -c "import json,pathlib,os; p=pathlib.Path(os.environ['LOGDIR'])/'safari-launch.json'; d=json.loads(p.read_text()) if p.exists() else {}; print('stopped:', d.get('stopped')); lr=d.get('last_rejected_abi') or {}; print('reason:', lr.get('reason')); call=lr.get('call') or {}; rs=call.get('return_site') or {}; print('last_call:', call.get('entry'), call.get('selector'), '->', rs.get('symbol')); pc=(d.get('memory_stop') or {}).get('pc_location') or {}; print('pc:', pc.get('image'), pc.get('symbol'), pc.get('offset'))" > "$LOGDIR/phase-summary.txt" 2>&1 || true
           '
       - name: Upload probe logs even on failure
         if: always()
