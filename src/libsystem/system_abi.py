@@ -1717,6 +1717,30 @@ class ABI:
     def sys__xpc_connection_create_mach_service(self, *_):
         return 0
 
+    def sys__xpc_connection_set_event_handler(self, *_):
+        return 0
+
+    def sys__xpc_connection_resume(self, *_):
+        return 0
+
+    def sys__xpc_connection_activate(self, *_):
+        return 0
+
+    def sys__xpc_connection_cancel(self, *_):
+        return 0
+
+    def sys__xpc_connection_send_message(self, *_):
+        return 0
+
+    def sys__xpc_connection_send_message_with_reply(self, *_):
+        return 0
+
+    def sys__xpc_connection_send_message_with_reply_sync(self, *_):
+        return 0
+
+    def sys__xpc_connection_set_target_queue(self, *_):
+        return 0
+
     def sys__malloc_size(self, p, *_):
         if not p:
             return 0
