@@ -1049,7 +1049,7 @@ class ABI:
             )
         return self.opaque[key]
 
-    def sys___dyld_image_path_containing_address(self, addr, *_):
+    def sys__dyld_image_path_containing_address(self, addr, *_):
         addr &= MASK
         for m in self.g.mods.values():
             if any(a <= addr < a + s for a, s, o, fs, pm, n in m.seg):
