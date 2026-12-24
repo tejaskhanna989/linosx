@@ -117,7 +117,9 @@ class Volume:
         return self.norm_string(self.k.c.string(p))
 
     def norm_string(self, s):
-        need(0 < len(s.encode()) <= 4096 and "\0" not in s, "Invalid guest pathname")
+        need(len(s.encode()) <= 4096 and "\0" not in s, "Invalid guest pathname")
+        if not s:
+            return "/__nil__"
         s = posixpath.normpath(posixpath.join(self.cwd, s))
         [part(x) for x in s.split("/") if x]
         return s
