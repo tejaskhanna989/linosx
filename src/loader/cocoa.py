@@ -936,8 +936,16 @@ class Cocoa:
             x = (t.static if cls else t.instance).get(s)
             # Targeted override: some Safari/WebKit startup managers need
             # modeled behavior even when a real guest IMP exists.
-            if f and t.name in ("WBSKeyBagLockStatusManager",):
-                return None, f
+            if t.name == "WBSKeyBagLockStatusManager":
+                if f:
+                    return None, f
+                if cls:
+                    def _kbmgr(_self=self, _name=t.name):
+                        if not hasattr(_self, '_kbmgr_obj'):
+                            n = _self.names.get(_name)
+                            _self._kbmgr_obj = _self.create(n, immortal=True) if n else 0
+                        return _self._kbmgr_obj
+                    return None, (lambda p, *_a, _f=_kbmgr: _f())
             if x:
                 return x[0], None
             if f:
