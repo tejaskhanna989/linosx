@@ -161,6 +161,10 @@ class Sync:
                                     return os.path.join(mac, b)
             except Exception:
                 pass
+        try:
+            os.write(2, ("LINOSX-DBG xpc exe not found name=%r roots=%r\n" % (name, out[:3])).encode())
+        except Exception:
+            pass
         return None
 
     def api_connection_create(self, name, queue, *_):
@@ -292,6 +296,13 @@ class Sync:
         v = self.o.obj.get(p, {})
         if v.get("xpc") == "connection":
             v.setdefault("pending", []).append(("send", msg))
+        return 0
+
+    def api_connection_send_message_with_reply(self, p, msg, queue, handler, *_):
+        v = self.o.obj.get(p, {})
+        if v.get("xpc") == "connection":
+            v.setdefault("pending", []).append(("send_reply", msg))
+        # no async transport; handler not invoked (would need real XPC transport)
         return 0
 
     def api_connection_cancel(self, p, *_):
