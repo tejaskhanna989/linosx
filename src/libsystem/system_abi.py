@@ -165,6 +165,12 @@ class ABI:
                 self.functions[CXX, n[4:]] = getattr(self, n)
             elif n.startswith("cf_"):
                 self.functions[CF, n[3:]] = getattr(self, n)
+        sl = "/System/Library/PrivateFrameworks/SoftLinking.framework/Versions/A/SoftLinking"
+        for sym in ("__sl_dlopen", "__sl_dlopen_audited", "__sl_dlsym"):
+            fn = getattr(self, "sys_" + sym, None)
+            if fn:
+                self.functions[sl, sym] = fn
+                self.functions[SYS, sym] = fn
 
         from classiclib import ClassicLib
 
