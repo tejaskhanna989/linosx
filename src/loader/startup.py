@@ -531,7 +531,9 @@ class Startup:
                         end = it = begin = None
                     # break corrupted null-backed destruct loop
                     if begin is not None and begin < 0x10000 and end is not None and end != begin:
-                        self.c.pq(caller_rbp - 8, end)
+                        # destruct increments iterator by 8 after this call
+                        stop = end - 8 if end >= 8 else end
+                        self.c.pq(caller_rbp - 8, stop)
                     self.c.w(AX, 0)
                     self.c.w(IP, ip + 0x16)  # skip to epilogue: pop rbp; ret
                     return True
