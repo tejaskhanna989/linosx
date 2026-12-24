@@ -518,6 +518,11 @@ class Startup:
                 if code.startswith(b"\x48\x8b\x00\x48\x89\x45\xf0\x48\x8b\x45\xf8\x48\xc7\x00"):
                     frame = self.c.q(self.c.r(6))  # helper rbp
                     slot = self.c.q(frame - 8)    # iterator slot address
+                    try:
+                        import os as _os
+                        _os.write(2, ("LINOSX-DBG exnull ip=%s frame=%s slot=%s a=%s\n" % (hex(ip), hex(frame), hex(slot), hex(a))).encode())
+                    except Exception:
+                        pass
                     if 0 <= slot < 0x10000:
                         self.c.pq(slot, 0)
                     self.c.w(AX, 0)
