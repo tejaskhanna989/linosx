@@ -118,14 +118,24 @@ class Sync:
         return self.c.txt(name) if name else 0
 
     def _webkit_service_exe(self, name):
-        base = getattr(self.o.g, "app_root", "") or ""
-        # also try bundle path from main image
-        if not base:
-            try:
-                base = os.path.dirname(getattr(self.o.g.main, "path", "") or "")
-            except Exception:
-                base = ""
-        for root in (base,):
+        roots = []
+        for attr in ("app_root", "bundle_path", "app_path"):
+            v = getattr(self.o.g, attr, None)
+            if isinstance(v, str) and v:
+                roots.append(v)
+        try:
+            main = getattr(self.o.g.main, "path", "") or ""
+        except Exception:
+            main = ""
+        if main:
+            # main is .../Contents/MacOS/<exe>; app root is 3 levels up
+            roots.append(os.path.dirname(os.path.dirname(os.path.dirname(main))))
+            roots.append(os.path.dirname(main))
+        out = []
+        for root in roots:
+            if root and root not in out:
+                out.append(root)
+        for root in out:
             for suffix in (".xpc", ".Development.xpc"):
                 exe_name = name + (".Development" if suffix.startswith(".Development") else "")
                 p = os.path.join(root, "Contents/Frameworks/WebKit.framework/Versions/A/XPCServices",
@@ -199,10 +209,51 @@ class Sync:
         self.socks[p] = sock
         return p
 
+    def _launch_webkit_service(self, v):
+        exe = v.get("exe")
+        name = v.get("name")
+        if not exe or v.get("launched"):
+            return v.get("launched")
+        import subprocess, shutil
+        linosx = os.environ.get("LINOSX_BIN", "")
+        cmd = None
+        if linosx:
+            cand = os.path.join(linosx, "linosx")
+            if os.path.exists(cand):
+                cmd = [cand, exe]
+        if cmd is None:
+            # fallback: try to run linosx from PATH
+            which = shutil.which("linosx")
+            if which:
+                cmd = [which, exe]
+        if cmd is None:
+            try:
+                os.write(2, ("LINOSX-DBG xpc launch skipped name=%r exe=%r\n" % (name, exe)).encode())
+            except Exception:
+                pass
+            return None
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    start_new_session=True)
+            v["launched"] = {"pid": proc.pid, "cmd": cmd}
+            try:
+                os.write(2, ("LINOSX-DBG xpc launch name=%r pid=%s cmd=%r\n" % (name, proc.pid, cmd)).encode())
+            except Exception:
+                pass
+            return v["launched"]
+        except Exception as e:
+            try:
+                os.write(2, ("LINOSX-DBG xpc launch failed name=%r err=%r\n" % (name, e)).encode())
+            except Exception:
+                pass
+            return None
+
     def api_connection_activate(self, p, *_):
         v = self.o.obj.get(p, {})
         if p in self.socks or v.get("xpc") == "connection":
             v["active"] = True
+            if v.get("name", "").startswith("com.apple.WebKit."):
+                self._launch_webkit_service(v)
 
     api_connection_resume = api_connection_activate
 
