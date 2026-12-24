@@ -200,4 +200,4 @@ Phase plan: see `SAFARI-PHASES.md` (20 phases). Phase 1 harness is active; phase
 | 51518593177 | success | `nil NSArray element` | tolerated nil elements |
 | 51519100542 | success | `Native guest signal 4` in `SocialLayerLibrary.cold.1` | SoftLinking `_sl_dlopen` returned 0 |
 | 51519407046 | success | `Native guest signal 4` in `___getSLAttributionViewClass_block_invoke.cold.1` | missing SLAttributionView class |
-| 51520012939 | success | `WebKit 0x2300ff0c0` read fault at `0x0` (exchange-null), caller `WebKit 0x2316a9430` | broken begin==0/end==0x? range during process-context creation |
+| 51564321139 (`e82086e`) | success | `LINOSX-DBG exnull ... begin=0x0 end=0x80800` recovered; new stop: `Not permitted in startup profile: <unknown guest breakpoint>` (int3;ud2) at `WebKit 0x2304b09d1` (`NetworkLibrary(bool)` soft-link: `/System/Library/Frameworks/Network.framework/Network` missing, block returns trap) | exchange-null corrupted `Vector<String>` destruct loop escaped; now blocked on required Network.framework soft-link |

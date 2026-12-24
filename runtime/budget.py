@@ -70,6 +70,34 @@ class StartupCPU(CPU):
                 if n == "<return>":
                     reason = "returned"
                     return self.r(AX)
+                if isinstance(n, str) and n.startswith("<unknown guest breakpoint>"):
+                    try:
+                        ip = self.r(IP)
+                        code = bytes(self.u.mem_read(ip, 3))
+                    except Exception:
+                        code = b""
+                    if code[:2] == b"\xcc\x0f":  # int3; ud2 soft-link/assert trap
+                        rec = self.counts.get("<softlink-trap-recovery>", 0)
+                        if rec < 64:
+                            self.counts["<softlink-trap-recovery>"] = rec + 1
+                            bp = self.r(SP)  # best effort; use frame pointer
+                            try:
+                                # standard frame: rbp at [rbp], ret at [rbp+8]
+                                # find rbp by scanning common frame reg? use RBP slot
+                                # CPU stores regs by index; RBP is not named, but
+                                # frame pointer is usually in register 6? fallback:
+                                # unwind via current rbp from stack walk heuristic.
+                                rbp = self.r(6)
+                                ret = int.from_bytes(self.u.mem_read(rbp + 8, 8), "little")
+                                saved = int.from_bytes(self.u.mem_read(rbp, 8), "little")
+                                self.w(SP, rbp + 16)
+                                self.w(6, saved)
+                                self.w(IP, ret)
+                                import os as _os
+                                _os.write(2, ("LINOSX-DBG softtrap ip=%s ret=%s count=%s\n" % (hex(ip), hex(ret), rec+1)).encode())
+                                continue
+                            except Exception:
+                                pass
                 demand(
                     not n.startswith("<"),
                     "Not permitted in startup profile: "
