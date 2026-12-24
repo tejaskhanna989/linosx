@@ -506,27 +506,34 @@ class Startup:
             return True
         if self.missing.fault(self.c, access, a, self.abi):
             return True
-        # Targeted WebKit exchange-null helper recovery: the faulting code
-        # is `mov rax,[rax]; mov [rbp-0xf0],rax; mov rax,[rbp-0x8];
-        # mov [rax],0` with a null-range slot pointer. Recover as
-        # exchange(*slot,NULL)=0: the loaded value is NULL, and the store
-        # zeroes the iterator slot so the caller's enumeration ends.
+        # Targeted recovery for std::exchange-like null-slot pattern:
+        #   mov rax,[rax]; mov [rbp-0x10],rax; mov rax,[rbp-0x8]; mov [rax],0
+        # Fault means the slot pointer argument is null/corrupt (first-page).
+        # Recover as exchange(null,0)=0 by returning 0. If the caller is the
+        # WTF::Vector<String>::destruct loop (null begin, non-null end), force
+        # iterator=end so the corrupted range does not spin forever.
         if access in (1, 4) and a < 0x10000:
             try:
                 ip = self.c.r(IP)
                 code = bytes(self.c.u.mem_read(ip, 18))
-                if code.startswith(b"\x48\x8b\x00\x48\x89\x45\xf0\x48\x8b\x45\xf8\x48\xc7\x00"):
-                    frame = self.c.q(self.c.r(6))  # helper rbp
-                    slot = self.c.q(frame - 8)    # iterator slot address
+                if code.startswith(
+                    b"\x48\x8b\x00\x48\x89\x45\xf0\x48\x8b\x45\xf8\x48\xc7\x00"
+                ):
+                    frame = self.c.r(SP)  # exchange frame (rbp==rsp here)
+                    caller_rbp = self.c.q(frame)
                     try:
+                        begin = self.c.q(caller_rbp - 0x20)
+                        end = self.c.q(caller_rbp - 0x18)
+                        it = self.c.q(caller_rbp - 8)
                         import os as _os
-                        _os.write(2, ("LINOSX-DBG exnull ip=%s frame=%s slot=%s a=%s\n" % (hex(ip), hex(frame), hex(slot), hex(a))).encode())
+                        _os.write(2, ("LINOSX-DBG exnull ip=%s a=%s it=%s begin=%s end=%s\n" % (hex(ip), hex(a), hex(it), hex(begin), hex(end))).encode())
                     except Exception:
-                        pass
-                    if 0 <= slot < 0x10000:
-                        self.c.pq(slot, 0)
+                        end = it = begin = None
+                    # break corrupted null-backed destruct loop
+                    if begin is not None and begin < 0x10000 and end is not None and end != begin:
+                        self.c.pq(caller_rbp - 8, end)
                     self.c.w(AX, 0)
-                    self.c.w(IP, ip + 0x12)
+                    self.c.w(IP, ip + 0x16)  # skip to epilogue: pop rbp; ret
                     return True
             except Exception:
                 pass
