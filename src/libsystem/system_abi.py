@@ -1711,6 +1711,15 @@ class ABI:
     def sys__sandbox_check_by_audit_token(self, *_):
         return 0
 
+    def sys__SecTaskCreateFromSelf(self, *_):
+        return 0
+
+    def sys__SecTaskCopySigningIdentifier(self, *_):
+        return 0
+
+    def sys__SecTaskCopyValueForEntitlement(self, *_):
+        return 0
+
     def _xpc_fake_conn(self):
         p = self.opaque.get("xpc.fake_conn")
         if not p:
