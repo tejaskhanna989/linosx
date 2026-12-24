@@ -1728,6 +1728,48 @@ class ABI:
     def sys__xpc_connection_set_oneshot_instance(self, *_):
         return 0
 
+    def sys__xpc_connection_set_bootstrap(self, *_):
+        return 0
+
+    def sys__xpc_connection_set_instance(self, *_):
+        return 0
+
+    def sys__xpc_connection_set_listener(self, *_):
+        return 0
+
+    def sys__xpc_endpoint_create(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_create(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_value(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_string(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_uint64(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_bool(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_int64(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_data(self, *_):
+        return 0
+
+    def sys__xpc_array_create(self, *_):
+        return 0
+
+    def sys__xpc_release(self, *_):
+        return 0
+
+    def sys__xpc_retain(self, obj=0, *_):
+        return obj
+
     def sys__xpc_connection_set_event_handler(self, *_):
         return 0
 
