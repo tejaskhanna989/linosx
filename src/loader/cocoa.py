@@ -1264,7 +1264,16 @@ class Cocoa:
     def o__objc_getClass(self, p, *_):
         if self.swift.opaque.absent(p):
             return 0
-        return self.names.get(self.c.string(p, 512), 0)
+        name = self.c.string(p, 512)
+        r = self.names.get(name, 0)
+        if r:
+            return r
+        # Soft-linked optional classes (e.g. SocialLayer) may be absent; return
+        # a harmless dummy so startup probes fail gracefully instead of aborting.
+        if name in ("SLAttributionView", "SLHighlight", "SLHighlightPillView"):
+            self.define(name, "NSObject", 8)
+            return self.names.get(name, 0)
+        return 0
 
     o__objc_lookUpClass = o__objc_getClass
 
