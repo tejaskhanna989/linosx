@@ -818,6 +818,9 @@ class Cocoa:
         except Exception:
             isa = 0
         cl = self.classes.get(isa)
+        if not cl and 0x400000000 <= p < 0x400000000 + (96 << 20) and 0x400000000 <= isa < 0x400000000 + (96 << 20):
+            ns = self.names.get("NSObject")
+            cl = self.classes.get(ns) if ns else None
         if cl:
             self.obj.setdefault(p, {"class": cl.addr, "refs": 1})
             return cl
