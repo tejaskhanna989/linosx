@@ -1520,13 +1520,27 @@ class ABI:
         self.c.pq(p, 1)
         try:
             f = self.c.q(block + 16) if block else 0
-            self.optional_hook(
-                f,
-                SYS,
-                "_dispatch_once block invoke",
-                block,
-                slot=block + 16 if block else None,
-            )
+            # Targeted SafariShared workaround: WBSEnsureSecureDefaults builds
+            # a block whose first capture is nil in our environment; invoking it
+            # crashes on a null deref. Skip only this known-bad case.
+            skip = False
+            if f and block:
+                for m in self.g.mods.values():
+                    if m.in_text(f):
+                        off = f - m.base
+                        if off == 0x1a99c6:
+                            cap = self.c.q(block + 0x20)
+                            if cap == 0:
+                                skip = True
+                        break
+            if not skip:
+                self.optional_hook(
+                    f,
+                    SYS,
+                    "_dispatch_once block invoke",
+                    block,
+                    slot=block + 16 if block else None,
+                )
         except Exception:
             self.c.pq(p, 0)
             raise
