@@ -1705,6 +1705,12 @@ class ABI:
     def sys__sandbox_init_with_parameters(self, profile, flags, params, errbuf, *_):
         return self.sys__sandbox_init(profile, flags, errbuf)
 
+    def sys__sandbox_check(self, *_):
+        return 0
+
+    def sys__sandbox_check_by_audit_token(self, *_):
+        return 0
+
     def sys__malloc_size(self, p, *_):
         if not p:
             return 0

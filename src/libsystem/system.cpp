@@ -34,3 +34,4 @@ extern "C" int yx_ulock_wake(uint32_t *word, bool all) {
 // Do not claim Apple Seatbelt policy or signature verification. Failure is
 // observable by the guest. A filtered instruction worker is NOT Seatbelt.
 extern "C" int yx_sandbox_init() { return ENOTSUP; }
+extern "C" int yx_sandbox_check() { return 0; }
