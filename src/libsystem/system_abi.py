@@ -1711,6 +1711,12 @@ class ABI:
     def sys__sandbox_check_by_audit_token(self, *_):
         return 0
 
+    def sys__xpc_connection_create(self, *_):
+        return 0
+
+    def sys__xpc_connection_create_mach_service(self, *_):
+        return 0
+
     def sys__malloc_size(self, p, *_):
         if not p:
             return 0
