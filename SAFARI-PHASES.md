@@ -50,7 +50,7 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 
 ## Current measured status (2026-12-24, `safari-loadcmd`)
 
-- Phase 1: **in progress/mostly complete** (probe + artifacts exist).
+- Phase 1: **complete (harness/evidence baseline)** (probe + artifacts + stop summary + running stop table).
 - Phase 2-5: **partial** (reaches NSApplicationMain/WebKit init and real Safari os_log: History, StartPage, Automation/WebDriver; still crashing later).
 - Phase 6+: **not started/blocked** by WebKit process/context + window/compositor + JIT/WX gaps.
 - Latest measured stop: `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper called by `0x2316a9430` (broken begin==0/end!=0 range) during process-context creation.
@@ -60,5 +60,5 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 - [x] STP media hashed and staged from release asset in CI.
 - [x] `safari-probe.yml` runs info + bounded launch on Xvfb.
 - [x] Probe uploads `safari-launch.json`, `launch.txt`, `xvfb.log`, window screenshot.
-- [ ] Add explicit "phase/stop" summary fields to probe summary output.
-- [ ] Keep a running stop table in `BROWSER-ROADMAP.md` for each probe.
+- [x] Add explicit "phase/stop" summary fields to probe summary output (`phase-summary.txt`).
+- [x] Keep a running stop table in `BROWSER-ROADMAP.md` for each probe.

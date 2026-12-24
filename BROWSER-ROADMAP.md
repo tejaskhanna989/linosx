@@ -183,6 +183,21 @@ Finishing these strengthens exactly the subsystems Safari would need.
 
 Safari probe (`safari-probe.yml`) now reaches real STP startup (os_log: History, StartPage, Automation/WebDriver) but **no mapped/rendered window**.
 
-Latest measured stop (probe 51520012939): `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper (`0x2300ff0b0`) called by `WebKit 0x2316a9430` with broken `begin==0/end!=0` range during `+[ProcessContext createContextFromConfiguration:]` / WebKit process-context creation.
-
 Phase plan: see `SAFARI-PHASES.md` (20 phases). Phase 1 harness is active; phases 2-5 partially advanced; phases 6+ blocked by WebKit process/XPC/launchd, JIT/WX, and window-server/AppKit gaps.
+
+### Measured stop table (running)
+
+| Probe (run) | Result | Measured stop | Notes |
+| --- | --- | --- | --- |
+| 51346807412 | success | `Native guest read fault at 0x2f0` (`%gs:0x2f0`) | JSC fastMalloc; fixed by GS/TLS round-trip |
+| 51358553621 | success | `cannot use 'cocoa.Class' as a dict key` | Python-side objc hash bug; fixed |
+| 51360715329 | success | `Native guest write fault at 0x0` in WebKit | `class_createInstance` returned 0; fixed |
+| 51367163778 | success | bad indirect target `0x7700000002` in WebKit dealloc | invalid vptr; guarded |
+| 51375733165 | success | `Unmodeled Objective-C receiver 0x40001beb0 isa=0x40001be90` | untracked heap object; recovered/fallback |
+| 51513319798 | success | `Native guest read fault at 0x10` in `___WBSEnsureSecureDefaults_block_invoke.6` | nil keybag manager + nil block capture |
+| 51517270434 | success | `Module` object has no attribute `base` | probe workaround bug; fixed |
+| 51517711885 | success | `strlen(NULL)` from deferred `_dyld_image_path_containing_address` | binding name fix needed |
+| 51518593177 | success | `nil NSArray element` | tolerated nil elements |
+| 51519100542 | success | `Native guest signal 4` in `SocialLayerLibrary.cold.1` | SoftLinking `_sl_dlopen` returned 0 |
+| 51519407046 | success | `Native guest signal 4` in `___getSLAttributionViewClass_block_invoke.cold.1` | missing SLAttributionView class |
+| 51520012939 | success | `WebKit 0x2300ff0c0` read fault at `0x0` (exchange-null), caller `WebKit 0x2316a9430` | broken begin==0/end==0x? range during process-context creation |
