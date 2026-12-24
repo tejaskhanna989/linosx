@@ -26,7 +26,7 @@ class Foundation:
         def arr(p, a, n, *_):
             need(n <= 8192, "NSArray element limit")
             v = [x[0] for x in struct.iter_unpack("<Q", c.rd(a, n * 8))] if n else []
-            need(all(v), "nil NSArray element")
+            v = [x for x in v if x]
             for q in v:
                 o.o__objc_retain(q)
             return o.autorel(o.create(p, items=v))
