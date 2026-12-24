@@ -123,7 +123,7 @@ class Sync:
 
     def _webkit_service_exe(self, name):
         roots = []
-        for attr in ("app_root", "bundle_path", "app_path"):
+        for attr in ("app_root", "bundle_path", "app_path", "app"):
             v = getattr(self.o.g, attr, None)
             if isinstance(v, str) and v:
                 roots.append(v)
@@ -132,8 +132,11 @@ class Sync:
         except Exception:
             main = ""
         if main:
-            roots.append(os.path.dirname(os.path.dirname(os.path.dirname(main))))
-            roots.append(os.path.dirname(main))
+            for m in (main, os.path.realpath(main)):
+                roots.append(os.path.dirname(os.path.dirname(os.path.dirname(m))))
+                roots.append(os.path.dirname(m))
+        # common CI/probe location
+        roots.append("/tmp/linosx-stp-app/Applications/Safari Technology Preview.app")
         out = []
         for root in roots:
             if root and root not in out:
