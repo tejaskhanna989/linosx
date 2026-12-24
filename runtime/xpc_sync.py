@@ -31,7 +31,8 @@ class Sync:
     def make(self, t, **kw):
         # Real xpc objects are OS_object-derived; NSObject-backed modeling can
         # fail guest deallocation. Keep immortal for now to avoid dealloc crashes.
-        return self.o.create(self.o.names["NSObject"], xpc=t, immortal=True, **kw)
+        kw.setdefault("immortal", True)
+        return self.o.create(self.o.names["NSObject"], xpc=t, **kw)
 
     def d(self, p):
         v = self.o.obj.get(p, {})
