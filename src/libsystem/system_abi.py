@@ -1719,10 +1719,30 @@ class ABI:
             self.opaque["xpc.fake_conn"] = p
         return p
 
-    def sys__xpc_connection_create(self, *_):
+    def sys__xpc_connection_create(self, name=0, *_):
+        try:
+            n = self.c.string(name, 256) if name else ""
+        except Exception:
+            n = ""
+        self.g.events.append({"xpc_create": n})
+        try:
+            import os as _os
+            _os.write(2, ("LINOSX-DBG xpc_create name=%r\n" % (n,)).encode())
+        except Exception:
+            pass
         return self._xpc_fake_conn()
 
-    def sys__xpc_connection_create_mach_service(self, *_):
+    def sys__xpc_connection_create_mach_service(self, name=0, *_):
+        try:
+            n = self.c.string(name, 256) if name else ""
+        except Exception:
+            n = ""
+        self.g.events.append({"xpc_mach_service": n})
+        try:
+            import os as _os
+            _os.write(2, ("LINOSX-DBG xpc_mach_service name=%r\n" % (n,)).encode())
+        except Exception:
+            pass
         return self._xpc_fake_conn()
 
     def sys__xpc_connection_set_oneshot_instance(self, *_):
