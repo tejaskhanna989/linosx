@@ -60,7 +60,7 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 - Phase 3: **complete (measured startup path)** (no current CF/ObjC dispatch fault; reached Automation/WebDriver logs).
 - Phase 4: **complete for measured startup path**.
 - Phase 5: **complete for measured startup path**.
-- Phase 6: **in progress / blocked** on WebKit process model (not a simple symbol/ABI stub).
+- Phase 6: **in progress / blocked**. CI evidence now reaches `WebProcessProxy::constructor` and `xpc_connection_create("com.apple.WebKit.WebContent")`; `xpc_sync` resolves/launches the WebContent XPC helper and has socketpair/bootstrap transport plumbing, but WebKit-compatible XPC/Mach handshake+object semantics are incomplete (parent hits CF/JSC assert+null-read). Not finished.
 - Phase 6+: **not started/blocked** by WebKit process/context + window/compositor + JIT/WX gaps.
 - Latest measured stop: `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper called by `0x2316a9430` (broken begin==0/end!=0 range) during process-context creation.
 
