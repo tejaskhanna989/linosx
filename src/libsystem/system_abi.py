@@ -1049,6 +1049,18 @@ class ABI:
             )
         return self.opaque[key]
 
+    def sys___dyld_image_path_containing_address(self, addr, *_):
+        addr &= MASK
+        for m in self.g.mods.values():
+            if any(a <= addr < a + s for a, s, o, fs, pm, n in m.seg):
+                key = ("image-path", m.path)
+                if key not in self.opaque:
+                    self.opaque[key] = self.c.txt(
+                        self.g.vpath().removesuffix(self.g.exepath) + m.path
+                    )
+                return self.opaque[key]
+        return 0
+
     def sys___dyld_register_func_for_add_image(self, f, *_):
         if not f:
             return self.g.hooks.note(
