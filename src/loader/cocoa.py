@@ -231,6 +231,15 @@ class Cocoa:
         for _sel in ("floatValue","doubleValue"):
             self.handlers["NSNumber", False, _sel] = lambda p, _s=_sel: float(self.obj[p].get("value", 0))
         self.handlers["NSObject", False, "_apiObject"] = lambda p, *_: p
+        def _kbmgr(*_a):
+            if not hasattr(self, '_kbmgr_obj'):
+                name = self.names.get('WBSKeyBagLockStatusManager')
+                self._kbmgr_obj = self.create(name, immortal=True) if name else 0
+            return self._kbmgr_obj
+        for _sel in ('sharedManager','sharedKeyBagLockStatusManager','keyBagLockStatusManager','defaultManager'):
+            self.handlers['WBSKeyBagLockStatusManager', True, _sel] = _kbmgr
+        self.handlers['WBSKeyBagLockStatusManager', False, 'addKeyBagLockStatusChangedObserverWithHandler:'] = lambda *_a: 0
+        self.handlers['WBSKeyBagLockStatusManager', False, 'isLocked'] = lambda *_a: 0
         self.handlers["NSError", False, "code"] = lambda p, *_: self.obj[p]["code"]
         self.handlers["NSError", False, "domain"] = lambda p, *_: self.string(
             self.obj[p]["domain"]
@@ -923,10 +932,14 @@ class Cocoa:
         # implementation at *each* level before looking at its parent.
         table = getattr(self, "struct_results", {}) if stret else self.handlers
         for t in self.chain(r):
+            f = table.get((t.name, cls, s))
             x = (t.static if cls else t.instance).get(s)
+            # Targeted override: some Safari/WebKit startup managers need
+            # modeled behavior even when a real guest IMP exists.
+            if f and t.name in ("WBSKeyBagLockStatusManager",):
+                return None, f
             if x:
                 return x[0], None
-            f = table.get((t.name, cls, s))
             if f:
                 return None, f
         return None, None
