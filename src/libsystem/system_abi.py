@@ -1712,13 +1712,15 @@ class ABI:
     def sys__sandbox_check_by_audit_token(self, *_):
         return 0
 
-    def _xpc_fake_conn(self):
-        p = self.opaque.get("xpc.fake_conn")
-        if not p:
-            p = self.c.alloc(256)
-            self.c.wr(p, bytes(256))
-            self.opaque["xpc.fake_conn"] = p
+    def _xpc_obj(self, kind=b"xpc"):
+        p = self.c.alloc(256)
+        tag = (kind[:16] + b"\0" * 16)[:16]
+        self.c.wr(p, tag + bytes(240))
+        self.opaque.setdefault("xpc.objects", []).append(p)
         return p
+
+    def _xpc_fake_conn(self):
+        return self._xpc_obj(b"conn")
 
     def sys__xpc_connection_create(self, name=0, *_):
         try:
@@ -1733,18 +1735,35 @@ class ABI:
             pass
         return self._xpc_fake_conn()
 
+    def _xpc_service_executable(self, name):
+        if not name:
+            return None
+        import os as _os
+        base = getattr(self.g, "app_root", None) or ""
+        candidates = [
+            _os.path.join(base, "Contents/Frameworks/WebKit.framework/Versions/A/XPCServices", name + ".xpc/Contents/MacOS", name),
+            _os.path.join(base, "Contents/Frameworks/WebKit.framework/Versions/A/XPCServices", name + ".Development.xpc/Contents/MacOS", name + ".Development"),
+        ]
+        for p in candidates:
+            if p and _os.path.exists(p):
+                return p
+        return None
+
     def sys__xpc_connection_create_mach_service(self, name=0, *_):
         try:
             n = self.c.string(name, 256) if name else ""
         except Exception:
             n = ""
-        self.g.events.append({"xpc_mach_service": n})
+        exe = self._xpc_service_executable(n)
+        self.g.events.append({"xpc_mach_service": n, "exe": exe})
         try:
             import os as _os
-            _os.write(2, ("LINOSX-DBG xpc_mach_service name=%r\n" % (n,)).encode())
+            _os.write(2, ("LINOSX-DBG xpc_mach_service name=%r exe=%r\n" % (n, exe)).encode())
         except Exception:
             pass
-        return self._xpc_fake_conn()
+        conn = self._xpc_fake_conn()
+        self.opaque.setdefault("xpc.services", {})[conn] = {"name": n, "exe": exe}
+        return conn
 
     def sys__xpc_connection_set_oneshot_instance(self, *_):
         return 0
@@ -1762,7 +1781,25 @@ class ABI:
         return 0
 
     def sys__xpc_dictionary_create(self, *_):
-        return self._xpc_fake_conn()
+        return self._xpc_obj(b"dict")
+
+    def sys__xpc_array_create(self, *_):
+        return self._xpc_obj(b"array")
+
+    def sys__xpc_string_create(self, *_):
+        return self._xpc_obj(b"string")
+
+    def sys__xpc_data_create(self, *_):
+        return self._xpc_obj(b"data")
+
+    def sys__xpc_bool_create(self, *_):
+        return self._xpc_obj(b"bool")
+
+    def sys__xpc_int64_create(self, *_):
+        return self._xpc_obj(b"int64")
+
+    def sys__xpc_uint64_create(self, *_):
+        return self._xpc_obj(b"uint64")
 
     def sys__xpc_dictionary_set_value(self, *_):
         return 0
@@ -1810,7 +1847,7 @@ class ABI:
         return 0
 
     def sys__xpc_array_create(self, *_):
-        return 0
+        return self._xpc_obj(b"array")
 
     def sys__xpc_release(self, *_):
         return 0
