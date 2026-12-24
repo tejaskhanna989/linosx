@@ -1711,10 +1711,21 @@ class ABI:
     def sys__sandbox_check_by_audit_token(self, *_):
         return 0
 
+    def _xpc_fake_conn(self):
+        p = self.opaque.get("xpc.fake_conn")
+        if not p:
+            p = self.c.alloc(256)
+            self.c.wr(p, bytes(256))
+            self.opaque["xpc.fake_conn"] = p
+        return p
+
     def sys__xpc_connection_create(self, *_):
-        return 0
+        return self._xpc_fake_conn()
 
     def sys__xpc_connection_create_mach_service(self, *_):
+        return self._xpc_fake_conn()
+
+    def sys__xpc_connection_set_oneshot_instance(self, *_):
         return 0
 
     def sys__xpc_connection_set_event_handler(self, *_):
