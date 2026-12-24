@@ -878,6 +878,8 @@ class Cocoa:
                 if n
                 else ""
             )
+        if not p:
+            return ""
         need(
             p in self.obj
             and "value" in self.obj[p]
