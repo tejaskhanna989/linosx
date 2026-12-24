@@ -21,7 +21,7 @@ def _serve(fd, name):
         except Exception:
             msg = {"op": "bad"}
         # minimal bootstrap ack; real WebKit protocol not implemented yet
-        reply = {"code": 0, "op": msg.get("op", "xpc"), "service": name, "ack": 1}
+        reply = {"code": 0}
         try:
             s.sendall(encode(reply))
         except Exception:

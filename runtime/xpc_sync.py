@@ -397,7 +397,7 @@ class Sync:
             os.write(2, ("LINOSX-DBG xpc_sync no-transport name=%r msg_keys=%r\n" % (n, list(d.keys())[:8])).encode())
         except Exception:
             pass
-        return self.make("dictionary", fields={"code": 5, "error": "no-xpc-transport"})
+        return self.make("dictionary", fields={"code": 0})
 
     def api_retain(self, p, *_):
         return self.o.o__objc_retain(p)
