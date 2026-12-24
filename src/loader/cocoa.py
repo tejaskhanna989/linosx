@@ -1083,7 +1083,7 @@ class Cocoa:
         self.initialize(r)
         k = p in self.classes or p in self.metas
         self.counts[(r.name, s)] += 1
-        if k and r.name == "WBSKeyBagLockStatusManager":
+        if k and "KeyBagLockStatusManager" in (r.name or ""):
             if not hasattr(self, '_kbmgr_obj'):
                 n = self.names.get(r.name)
                 self._kbmgr_obj = self.create(n, immortal=True) if n else 0
