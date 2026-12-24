@@ -95,9 +95,18 @@ class StartupCPU(CPU):
                         code = b""
                     if code[:2] == b"\xcc\x0f":  # int3; ud2 soft-link/assert trap
                         rec = self.counts.get("<softlink-trap-recovery>", 0)
-                        if rec < 64:
+                        ipkey = "<softtrap-ip:" + hex(ip) + ">"
+                        iprec = self.counts.get(ipkey, 0)
+                        if rec < 256:
                             self.counts["<softlink-trap-recovery>"] = rec + 1
+                            self.counts[ipkey] = iprec + 1
                             try:
+                                if iprec >= 2:
+                                    # repeated same trap: skip past int3;ud2 instead of unwinding
+                                    self.w(IP, ip + 3)
+                                    import os as _os
+                                    _os.write(2, ("LINOSX-DBG softtrap-skip ip=%s count=%s\n" % (hex(ip), rec+1)).encode())
+                                    continue
                                 # standard frame: rbp at [rbp], ret at [rbp+8]
                                 rbp = self.r(6)
                                 ret = int.from_bytes(self.u.mem_read(rbp + 8, 8), "little")
