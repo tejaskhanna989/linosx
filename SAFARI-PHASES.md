@@ -9,10 +9,12 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 1. **Baseline harness (STARTED)**
    - Exit: CI probe runs STP (`--info` + bounded launch), uploads `safari-launch.json`/logs/window pngs, and records a measured stop point.
    - Evidence: `.github/workflows/safari-probe.yml` green artifact run.
-2. **Loader/ABI bring-up to NSApplicationMain**
+2. **Loader/ABI bring-up to NSApplicationMain (COMPLETE)**
    - Exit: probe reaches `AppKit:_NSApplicationMain` / WebKit init without loader/reloc/symbol faults.
-3. **CoreFoundation/ObjC runtime compatibility**
+   - Evidence: probes reach `AppKit:_NSApplicationMain` (e.g. call seq 1346 in 51360715329+ artifacts) and continue into WebKit/Safari framework init; latest stops are WebKit runtime/state issues, not loader/reloc/symbol faults.
+3. **CoreFoundation/ObjC runtime compatibility (IN PROGRESS)**
    - Exit: no crashes in CF string/number/collection/objc dispatch for startup path (measured by advancing past current class/selector stops).
+   - Progress: fixed constant NSNumber/CFBoolean/CF string encoding, array nil handling, class/selector/ivar recovery, keybag manager singleton; startup now emits real Safari os_log categories. Remaining: deeper WebKit/Foundation object-state issues.
 4. **Process/bootstrap prerequisites**
    - Exit: `task_info`, mach ports/bootstrap, dyld path queries, prefs/users defaults paths behave enough for app startup.
 5. **Filesystem/preferences/profile plumbing**
@@ -51,7 +53,8 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 ## Current measured status (2026-12-24, `safari-loadcmd`)
 
 - Phase 1: **complete (harness/evidence baseline)** (probe + artifacts + stop summary + running stop table).
-- Phase 2-5: **partial** (reaches NSApplicationMain/WebKit init and real Safari os_log: History, StartPage, Automation/WebDriver; still crashing later).
+- Phase 2: **complete** (reaches NSApplicationMain/WebKit init; no loader/reloc/symbol fault at current stop).
+- Phase 3-5: **partial** (real Safari os_log: History, StartPage, Automation/WebDriver; still crashing later in WebKit process-context/init).
 - Phase 6+: **not started/blocked** by WebKit process/context + window/compositor + JIT/WX gaps.
 - Latest measured stop: `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper called by `0x2316a9430` (broken begin==0/end!=0 range) during process-context creation.
 
