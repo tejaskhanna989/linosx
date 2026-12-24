@@ -29,7 +29,9 @@ class Sync:
                     self.k.functions[lib, "_xpc_" + n[4:]] = getattr(self, n)
 
     def make(self, t, **kw):
-        return self.o.create(self.o.names["NSObject"], xpc=t, **kw)
+        # Real xpc objects are OS_object-derived; NSObject-backed modeling can
+        # fail guest deallocation. Keep immortal for now to avoid dealloc crashes.
+        return self.o.create(self.o.names["NSObject"], xpc=t, immortal=True, **kw)
 
     def d(self, p):
         v = self.o.obj.get(p, {})
