@@ -348,7 +348,14 @@ class Sync:
         v = self.o.obj.get(p, {})
         if v.get("xpc") == "connection":
             v.setdefault("pending", []).append(("send_reply", msg))
-        # no async transport; handler not invoked (would need real XPC transport)
+            t = v.get("transport")
+            if t and t.get("parent") and msg in self.o.obj:
+                try:
+                    from session_services import encode
+                    t["parent"].sendall(encode(self._serialize_msg(msg)))
+                except Exception:
+                    pass
+        # async reply handler still not wired
         return 0
 
     def api_connection_cancel(self, p, *_):

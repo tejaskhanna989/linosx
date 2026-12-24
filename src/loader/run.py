@@ -21,6 +21,16 @@ def write_new(p, data):
 
 
 def main():
+    # Phase 6: if launched as WebKit helper, serve bootstrap XPC channel.
+    try:
+        from pathlib import Path as _P
+        _rp = _P(__file__).resolve().parents[2] / "runtime"
+        if str(_rp) not in sys.path:
+            sys.path.insert(0, str(_rp))
+        import xpc_bootstrap
+        xpc_bootstrap.start_from_env()
+    except Exception:
+        pass
     cmd = argparse.ArgumentParser(
         prog="linosx",
         description="Execute a supported Intel Mac app locally. No input opens a graphical file chooser. Unsupported operations stop.",
