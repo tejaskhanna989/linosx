@@ -3,6 +3,7 @@ Do not hand a guest a host descriptor or permit arbitrary peer addresses.
 Unsupported operations return an error object/code, never a trust assertion.
 """
 
+import os
 from session_services import port_rpc
 from macho import need, SYS
 
@@ -77,10 +78,105 @@ class Sync:
     def api_dictionary_get_count(self, p, *_):
         return len(self.d(p))
 
+    def api_dictionary_create_reply(self, msg, *_):
+        if msg not in self.o.obj:
+            return 0
+        return self.make("dictionary", fields={})
+
+    def api_dictionary_set_mach_send(self, p, key, port, *_):
+        self.put(p, key, {"mach_send": port})
+
+    def api_dictionary_set_fd(self, p, key, fd, *_):
+        self.put(p, key, {"fd": fd})
+
+    def api_dictionary_set_connection(self, p, key, conn, *_):
+        self.put(p, key, {"connection": conn})
+
+    def api_dictionary_set_uint64(self, p, key, v, *_):
+        self.put(p, key, int(v & ((1 << 64) - 1)))
+
+    def api_dictionary_set_data(self, p, key, data, length, *_):
+        try:
+            b = bytes(self.c.u.mem_read(data, min(int(length), 4096)))
+        except Exception:
+            b = b""
+        self.put(p, key, b)
+
+    def api_dictionary_get_value(self, p, key, *_):
+        v = self.d(p).get(self.key(key))
+        if isinstance(v, dict) and "xpc" in v:
+            return v
+        return 0
+
+    def api_dictionary_get_remote_connection(self, p, *_):
+        # for messages, remote connection is not modeled
+        return 0
+
+    def api_connection_get_name(self, p, *_):
+        v = self.o.obj.get(p, {})
+        name = v.get("name", "") if v.get("xpc") == "connection" else ""
+        return self.c.txt(name) if name else 0
+
+    def _webkit_service_exe(self, name):
+        base = getattr(self.o.g, "app_root", "") or ""
+        # also try bundle path from main image
+        if not base:
+            try:
+                base = os.path.dirname(getattr(self.o.g.main, "path", "") or "")
+            except Exception:
+                base = ""
+        for root in (base,):
+            for suffix in (".xpc", ".Development.xpc"):
+                exe_name = name + (".Development" if suffix.startswith(".Development") else "")
+                p = os.path.join(root, "Contents/Frameworks/WebKit.framework/Versions/A/XPCServices",
+                                 name + suffix, "Contents/MacOS", exe_name)
+                if os.path.exists(p):
+                    return p
+        return None
+
+    def api_connection_create(self, name, queue, *_):
+        n = ""
+        if name:
+            try:
+                n = self.c.string(name, 256)
+            except Exception:
+                n = ""
+        if not n:
+            return 0
+        p = self.make("connection", active=False, name=n, kind="named")
+        exe = self._webkit_service_exe(n) if n.startswith("com.apple.WebKit.") else None
+        self.o.obj[p]["exe"] = exe
+        self.o.obj[p]["pending"] = []
+        self.stats.setdefault("xpc_create_names", [])
+        if n not in self.stats["xpc_create_names"]:
+            self.stats["xpc_create_names"].append(n)
+        try:
+            os.write(2, ("LINOSX-DBG xpc_sync create name=%r exe=%r\n" % (n, exe)).encode())
+        except Exception:
+            pass
+        return p
+
     def api_connection_create_mach_service(self, name, queue, flags, *_):
+        n = ""
+        try:
+            n = self.c.string(name, 256)
+        except Exception:
+            n = ""
+        if n.startswith("com.apple.WebKit."):
+            p = self.make("connection", active=False, name=n, kind="mach")
+            exe = self._webkit_service_exe(n)
+            self.o.obj[p]["exe"] = exe
+            self.o.obj[p]["pending"] = []
+            self.stats.setdefault("xpc_create_names", [])
+            if n not in self.stats["xpc_create_names"]:
+                self.stats["xpc_create_names"].append(n)
+            try:
+                os.write(2, ("LINOSX-DBG xpc_sync mach_service name=%r exe=%r flags=%s q=%s\n" % (n, exe, hex(flags), hex(queue))).encode())
+            except Exception:
+                pass
+            return p
         if flags or queue or len(self.socks) >= 32:
             return 0
-        n = self.c.string(name, 256)
         if n not in (
             "com.apple.cfprefsd.xpc.agent",
             "com.apple.cfprefsd.agent",
@@ -99,15 +195,34 @@ class Sync:
         code, sock = self.k.ports.client.call("L", n)
         if code:
             return 0
-        p = self.make("connection", active=False, name=n)
+        p = self.make("connection", active=False, name=n, kind="mach")
         self.socks[p] = sock
         return p
 
     def api_connection_activate(self, p, *_):
-        if p in self.socks:
-            self.o.obj[p]["active"] = True
+        v = self.o.obj.get(p, {})
+        if p in self.socks or v.get("xpc") == "connection":
+            v["active"] = True
 
     api_connection_resume = api_connection_activate
+
+    def api_connection_set_event_handler(self, *_):
+        return 0
+
+    def api_connection_set_target_queue(self, *_):
+        return 0
+
+    def api_connection_set_bootstrap(self, *_):
+        return 0
+
+    def api_connection_set_oneshot_instance(self, *_):
+        return 0
+
+    def api_connection_send_message(self, p, msg, *_):
+        v = self.o.obj.get(p, {})
+        if v.get("xpc") == "connection":
+            v.setdefault("pending", []).append(("send", msg))
+        return 0
 
     def api_connection_cancel(self, p, *_):
         s = self.socks.pop(p, None)
@@ -115,15 +230,26 @@ class Sync:
             s.close()
 
     def api_connection_send_message_with_reply_sync(self, p, msg, *_):
-        if p not in self.socks or not self.o.obj[p]["active"]:
+        v = self.o.obj.get(p, {})
+        if v.get("xpc") != "connection" or not v.get("active"):
             return self.error
-        d = self.d(msg)
-        if not isinstance(d.get("op"), str):
-            return self.make("dictionary", fields={"code": 45})
-        r = port_rpc(self.socks[p], d)
-        n = self.o.obj[p]["name"]
+        d = self.d(msg) if msg in self.o.obj else {}
+        if p in self.socks:
+            if not isinstance(d.get("op"), str):
+                return self.make("dictionary", fields={"code": 45})
+            r = port_rpc(self.socks[p], d)
+            n = v["name"]
+            self.stats[n] = self.stats.get(n, 0) + 1
+            return self.make("dictionary", fields=r)
+        # WebKit service: no transport yet; record and return structured error.
+        v.setdefault("pending", []).append(("sync", d))
+        n = v.get("name", "")
         self.stats[n] = self.stats.get(n, 0) + 1
-        return self.make("dictionary", fields=r)
+        try:
+            os.write(2, ("LINOSX-DBG xpc_sync no-transport name=%r msg_keys=%r\n" % (n, list(d.keys())[:8])).encode())
+        except Exception:
+            pass
+        return self.make("dictionary", fields={"code": 5, "error": "no-xpc-transport"})
 
     def api_retain(self, p, *_):
         return self.o.o__objc_retain(p)
