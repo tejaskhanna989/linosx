@@ -235,6 +235,42 @@ class Sync:
         self.socks[p] = sock
         return p
 
+    def _ensure_transport(self, v):
+        if v.get("transport"):
+            return v["transport"]
+        try:
+            import socket
+            parent, child = socket.socketpair()
+            parent.settimeout(0.2)
+            child.setblocking(True)
+            v["transport"] = {"parent": parent, "child": child}
+            return v["transport"]
+        except Exception as e:
+            try:
+                os.write(2, ("LINOSX-DBG xpc transport failed err=%r\n" % (e,)).encode())
+            except Exception:
+                pass
+            return None
+
+    def _serialize_msg(self, msg):
+        # best-effort: encode scalar/string/data fields from our dictionary object
+        if msg not in self.o.obj:
+            return {"op": "empty"}
+        d = self.d(msg)
+        out = {}
+        for k, v in d.items():
+            if isinstance(v, (str, int, bytes)):
+                out[k] = v
+            elif isinstance(v, dict) and "mach_send" in v:
+                out[k] = int(v["mach_send"])
+            elif isinstance(v, dict) and "fd" in v:
+                out[k] = int(v["fd"])
+            else:
+                out[k] = str(type(v).__name__)
+        if "op" not in out:
+            out["op"] = "xpc"
+        return out
+
     def _launch_webkit_service(self, v):
         exe = v.get("exe")
         name = v.get("name")
@@ -248,7 +284,6 @@ class Sync:
             if os.path.exists(cand):
                 cmd = [cand, exe]
         if cmd is None:
-            # fallback: try to run linosx from PATH
             which = shutil.which("linosx")
             if which:
                 cmd = [which, exe]
@@ -258,12 +293,20 @@ class Sync:
             except Exception:
                 pass
             return None
+        transport = self._ensure_transport(v)
+        env = os.environ.copy()
+        pass_fds = ()
+        if transport:
+            fd = transport["child"].fileno()
+            env["LINOSX_XPC_BOOTSTRAP_FD"] = str(fd)
+            env["LINOSX_XPC_SERVICE_NAME"] = name or ""
+            pass_fds = (fd,)
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    start_new_session=True)
-            v["launched"] = {"pid": proc.pid, "cmd": cmd}
+                                    start_new_session=True, env=env, pass_fds=pass_fds)
+            v["launched"] = {"pid": proc.pid, "cmd": cmd, "transport": bool(transport)}
             try:
-                os.write(2, ("LINOSX-DBG xpc launch name=%r pid=%s cmd=%r\n" % (name, proc.pid, cmd)).encode())
+                os.write(2, ("LINOSX-DBG xpc launch name=%r pid=%s transport=%s cmd=%r\n" % (name, proc.pid, bool(transport), cmd)).encode())
             except Exception:
                 pass
             return v["launched"]
@@ -325,10 +368,24 @@ class Sync:
             n = v["name"]
             self.stats[n] = self.stats.get(n, 0) + 1
             return self.make("dictionary", fields=r)
-        # WebKit service: no transport yet; record and return structured error.
-        v.setdefault("pending", []).append(("sync", d))
+        # WebKit service: try real transport channel; fallback to structured error.
         n = v.get("name", "")
+        v.setdefault("pending", []).append(("sync", d))
         self.stats[n] = self.stats.get(n, 0) + 1
+        t = v.get("transport")
+        if t and t.get("parent"):
+            try:
+                from session_services import encode, decode
+                b = encode(self._serialize_msg(msg) if msg in self.o.obj else {"op": "xpc"})
+                sock = t["parent"]
+                sock.sendall(b)
+                r = decode(sock.recv(32768))
+                return self.make("dictionary", fields=r)
+            except Exception as e:
+                try:
+                    os.write(2, ("LINOSX-DBG xpc transport send failed name=%r err=%r\n" % (n, e)).encode())
+                except Exception:
+                    pass
         try:
             os.write(2, ("LINOSX-DBG xpc_sync no-transport name=%r msg_keys=%r\n" % (n, list(d.keys())[:8])).encode())
         except Exception:
