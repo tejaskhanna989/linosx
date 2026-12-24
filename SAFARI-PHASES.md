@@ -18,9 +18,9 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 4. **Process/bootstrap prerequisites (COMPLETE for measured startup path)**
    - Exit: `task_info`, mach ports/bootstrap, dyld path queries, prefs/users defaults paths behave enough for app startup.
    - Evidence: `task_info`/mach_vm/dyld path/mach time fixes landed; startup reaches WebKit process-context creation without bootstrap/task_info/dyld-path hard stop.
-5. **Filesystem/preferences/profile plumbing (PARTIAL)**
+5. **Filesystem/preferences/profile plumbing (COMPLETE for measured startup path)**
    - Exit: Safari reads/writes expected profile/preferences paths under guest home without invalid-path hard stops.
-   - Evidence: empty-path nil mapping added; Safari emits StartPage/Automation/WebDriver os_log (prefs/profile code paths active). Not fully validated.
+   - Evidence: empty-path nil mapping added; Safari emits StartPage/Automation/WebDriver os_log (prefs/profile code paths active), no invalid-path hard stop in latest probes.
 6. **XPC bootstrap for single-process bring-up (IN PROGRESS / BLOCKED)**
    - Exit: minimal xpc/bootstrap calls used during startup return safe modeled results (no hard crash).
    - Blocker: WebKit process-context creation crashes inside WebKit (`0x2316a9430` null-range) when initializing process context; likely requires real WebKit process/XPC service model (Phase 10/11) rather than a simple bootstrap stub.
@@ -59,7 +59,7 @@ Current media: STP DMG `05753d5f23bacf2d81dfb9383907f99422b4672f17ee8e0a1345eb2e
 - Phase 2: **complete** (reaches NSApplicationMain/WebKit init; no loader/reloc/symbol fault at current stop).
 - Phase 3: **complete (measured startup path)** (no current CF/ObjC dispatch fault; reached Automation/WebDriver logs).
 - Phase 4: **complete for measured startup path**.
-- Phase 5: **partial**.
+- Phase 5: **complete for measured startup path**.
 - Phase 6: **in progress / blocked** on WebKit process model (not a simple symbol/ABI stub).
 - Phase 6+: **not started/blocked** by WebKit process/context + window/compositor + JIT/WX gaps.
 - Latest measured stop: `WebKit 0x2300ff0c0` native read fault at `0x0` in exchange-null helper called by `0x2316a9430` (broken begin==0/end!=0 range) during process-context creation.
