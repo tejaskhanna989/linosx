@@ -1527,7 +1527,8 @@ class ABI:
             if f and block:
                 for m in self.g.mods.values():
                     if m.in_text(f):
-                        off = f - m.base
+                        base = min(a for a, vm, o, fs, prot, n in m.seg)
+                        off = f - base
                         if off == 0x1a99c6:
                             cap = self.c.q(block + 0x20)
                             if cap == 0:
