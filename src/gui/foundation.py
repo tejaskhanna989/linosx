@@ -49,7 +49,9 @@ class Foundation:
             return o.core.array_at(p, i, "NSArray index misses")
 
         def append(p, q, *_):
-            need(q and len(items(p)) < 8192, "Invalid array insertion")
+            if not q:
+                return
+            need(len(items(p)) < 8192, "Invalid array insertion")
             items(p).append(o.o__objc_retain(q))
 
         def unit(p, *_):
