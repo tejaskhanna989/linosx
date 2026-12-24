@@ -1125,6 +1125,8 @@ class Cocoa:
             return self.foundation.copy_owned(p, args[0] if s == "copyWithZone:" else 0)
         if s in ("class", "self"):
             return p if k or s == "self" else r.addr
+        if not k and s in ("additionalReadAccessAllowedPaths", "additionalReadAccessAllowedURLs", "additionalReadAccessAllowedURLS"):
+            return self.create(self.names.get("NSArray") or "NSArray", items=[], immortal=False)
         if s == "new" and k:
             obj = self.create(p)
             e = self.lookup(r, "init", False)
