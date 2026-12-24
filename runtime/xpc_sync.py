@@ -123,6 +123,64 @@ class Sync:
         name = v.get("name", "") if v.get("xpc") == "connection" else ""
         return self.c.txt(name) if name else 0
 
+    def api_connection_get_audit_token(self, p, out, *_):
+        # audit_token_t is 8 u32 values; return zeros (non-sandboxed emulation)
+        if out:
+            try:
+                self.c.u.mem_write(out, bytes(32))
+            except Exception:
+                pass
+        return 0
+
+    def api_dictionary_get_audit_token(self, p, key, out, *_):
+        if out:
+            try:
+                self.c.u.mem_write(out, bytes(32))
+            except Exception:
+                pass
+        return 0
+
+    def api_connection_copy_invalidation_reason(self, *_):
+        return 0
+
+    def api_copy_bootstrap(self, *_):
+        return self.make("dictionary", fields={})
+
+    def api_copy_description(self, p, *_):
+        v = self.o.obj.get(p, {})
+        return self.c.txt(f"<xpc {v.get('xpc','?')}>")
+
+    def api_endpoint_create(self, *_):
+        return self.make("endpoint", fields={})
+
+    def api_connection_create_from_endpoint(self, endpoint, *_):
+        return self.make("connection", active=False, name="", kind="endpoint", pending=[])
+
+    def api_connection_set_instance(self, *_):
+        return 0
+
+    def api_dictionary_copy_mach_send(self, p, key, *_):
+        return 0
+
+    def api_dictionary_dup_fd(self, p, key, *_):
+        return -1
+
+    def api_array_append_value(self, *_):
+        return 0
+
+    def api_array_create(self, *_):
+        return self.make("array", items=[])
+
+    def api_bool_create(self, v, *_):
+        return self.make("bool", value=bool(v))
+
+    def api_string_create(self, s, *_):
+        try:
+            v = self.c.string(s, 4096)
+        except Exception:
+            v = ""
+        return self.make("string", value=v)
+
     def _webkit_service_exe(self, name):
         roots = []
         for attr in ("app_root", "bundle_path", "app_path", "app"):
