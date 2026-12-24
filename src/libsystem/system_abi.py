@@ -2262,6 +2262,21 @@ class ABI:
         self.c.alloc_sizes[p] = self.memory[p]
         return p
 
+    def sys__malloc_type_malloc(self, n, type_id=0, *_):
+        return self.sys__malloc(n)
+
+    def sys__malloc_type_calloc(self, count, size, type_id=0, *_):
+        return self.sys__calloc(count, size)
+
+    def sys__malloc_type_realloc(self, p, n, type_id=0, *_):
+        return self.sys__realloc(p, n)
+
+    def sys__malloc_type_aligned_alloc(self, alignment, n, type_id=0, *_):
+        if alignment < 8 or alignment & (alignment - 1):
+            self.fail(22)
+            return 0
+        return self.sys__memalign(alignment, n)
+
     def sys__posix_memalign(self, out, alignment, n, *_):
         from cpu import HEAP, HS
         # Darwin returns an error number directly, without changing errno or
