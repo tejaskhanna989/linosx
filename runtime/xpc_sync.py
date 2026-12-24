@@ -92,6 +92,10 @@ class Sync:
     def api_dictionary_set_connection(self, p, key, conn, *_):
         self.put(p, key, {"connection": conn})
 
+    def api_dictionary_set_value(self, p, key, val, *_):
+        # store opaque reference
+        self.put(p, key, {"value": val})
+
     def api_dictionary_set_uint64(self, p, key, v, *_):
         self.put(p, key, int(v & ((1 << 64) - 1)))
 
@@ -128,20 +132,35 @@ class Sync:
         except Exception:
             main = ""
         if main:
-            # main is .../Contents/MacOS/<exe>; app root is 3 levels up
             roots.append(os.path.dirname(os.path.dirname(os.path.dirname(main))))
             roots.append(os.path.dirname(main))
         out = []
         for root in roots:
             if root and root not in out:
                 out.append(root)
+        # exact candidates
         for root in out:
-            for suffix in (".xpc", ".Development.xpc"):
-                exe_name = name + (".Development" if suffix.startswith(".Development") else "")
+            for suffix in (".xpc", ".Development.xpc", ""):
+                exe_name = name + (".Development" if suffix == ".Development.xpc" else "")
                 p = os.path.join(root, "Contents/Frameworks/WebKit.framework/Versions/A/XPCServices",
                                  name + suffix, "Contents/MacOS", exe_name)
                 if os.path.exists(p):
                     return p
+        # fuzzy search
+        for root in out:
+            xpcdir = os.path.join(root, "Contents/Frameworks/WebKit.framework/Versions/A/XPCServices")
+            if not os.path.isdir(xpcdir):
+                continue
+            try:
+                for ent in os.listdir(xpcdir):
+                    if "WebContent" in ent and ent.endswith(".xpc"):
+                        mac = os.path.join(xpcdir, ent, "Contents/MacOS")
+                        if os.path.isdir(mac):
+                            for b in os.listdir(mac):
+                                if "WebContent" in b:
+                                    return os.path.join(mac, b)
+            except Exception:
+                pass
         return None
 
     def api_connection_create(self, name, queue, *_):
