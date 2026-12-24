@@ -509,12 +509,20 @@ class Startup:
         # Targeted WebKit exchange-null helper recovery: if code does
         # mov rax,[rax]; mov [rbp-0x10],rax; mov rax,[rbp-0x8]; mov [rax],0
         # and the slot pointer is in a clearly invalid low range, behave as
-        # exchange(*slot,NULL)=0 to survive broken null ranges.
+        # exchange(*slot,NULL)=0. If this is the null-range loop, force the
+        # caller iterator to end so we don't walk a corrupted range forever.
         if access in (1, 4) and a < 0x10000:
             try:
                 ip = self.c.r(IP)
                 code = bytes(self.c.u.mem_read(ip, 16))
                 if code.startswith(b"\x48\x8b\x00\x48\x89\x45\xf0\x48\x8b\x45\xf8\x48\xc7\x00"):
+                    from cpu import BP
+                    caller_rbp = self.c.q(self.c.r(BP))
+                    end = self.c.q(caller_rbp - 0x18)
+                    it = self.c.q(caller_rbp - 0x8)
+                    # only force-end when this looks like the broken range (begin near 0)
+                    if it < 0x10000 and end != it:
+                        self.c.pq(caller_rbp - 0x8, end)
                     self.c.w(AX, 0)
                     self.c.w(IP, ip + 0x16)
                     return True
