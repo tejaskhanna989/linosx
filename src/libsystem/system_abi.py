@@ -1396,6 +1396,9 @@ class ABI:
                     + sorted(m for m in self.g.global_images if isinstance(m, str))
                 )
             )
+        elif handle == 0:
+            self.dlerr = "Invalid dylib handle: NULL"
+            return 0
         else:
             need(handle in self.handles, "Unsupported dlsym scope")
             m, _, first = self.handles[handle]
