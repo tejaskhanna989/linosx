@@ -8,7 +8,7 @@ from pathlib import PurePosixPath as P
 from types import SimpleNamespace
 from bundles import part
 from macho import Module, CAP, SYS, CXX, CF, need, Unsupported
-from cpu import CPU, TOP, SP, IP, ARGS, MASK
+from cpu import CPU, TOP, SP, IP, AX, ARGS, MASK
 
 from system_abi import ABI, GuestExit
 from budget import StartupCPU
@@ -506,6 +506,19 @@ class Startup:
             return True
         if self.missing.fault(self.c, access, a, self.abi):
             return True
+        # Targeted WebKit exchange-null helper recovery: if code does
+        # mov rax,[rax]; mov [rbp-0x10],rax; mov rax,[rbp-0x8]; mov [rax],0
+        # and rax is NULL, behave as exchange(NULL,NULL)=0.
+        if access in (1, 4) and a == 0:
+            try:
+                ip = self.c.r(IP)
+                code = bytes(self.c.u.mem_read(ip, 16))
+                if code.startswith(b"\x48\x8b\x00\x48\x89\x45\xf0\x48\x8b\x45\xf8\x48\xc7\x00"):
+                    self.c.w(AX, 0)
+                    self.c.w(IP, ip + 0x16)
+                    return True
+            except Exception:
+                pass
         self.record_stop(a, access)
         return False
 
