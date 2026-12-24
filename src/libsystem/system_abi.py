@@ -1762,7 +1762,7 @@ class ABI:
         return 0
 
     def sys__xpc_dictionary_create(self, *_):
-        return 0
+        return self._xpc_fake_conn()
 
     def sys__xpc_dictionary_set_value(self, *_):
         return 0
@@ -1780,6 +1780,33 @@ class ABI:
         return 0
 
     def sys__xpc_dictionary_set_data(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_mach_send(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_fd(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_set_connection(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_create_reply(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_get_value(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_get_string(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_get_uint64(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_get_bool(self, *_):
+        return 0
+
+    def sys__xpc_dictionary_get_remote_connection(self, *_):
         return 0
 
     def sys__xpc_array_create(self, *_):
