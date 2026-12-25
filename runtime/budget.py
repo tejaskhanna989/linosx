@@ -107,11 +107,14 @@ class StartupCPU(CPU):
                                         regs = {n: hex(self.r(i)) for n, i in
                                                 [("AX",0),("CX",2),("DX",3),("SI",4),("DI",5),("SP",7)]}
                                         msg = self.string(self.r(5), 256)
+                                        sp = self.r(7)
+                                        stack = ",".join(hex(int.from_bytes(self.u.mem_read(sp + i * 8, 8), "little")) for i in range(4))
                                     except Exception:
                                         regs, msg = {}, ""
+                                        stack = ""
                                     self.w(IP, ip + 3)
                                     import os as _os
-                                    _os.write(2, ("LINOSX-DBG softtrap-skip ip=%s count=%s regs=%r msg=%r\n" % (hex(ip), rec+1, regs, msg)).encode())
+                                    _os.write(2, ("LINOSX-DBG softtrap-skip ip=%s count=%s regs=%r stack=%s msg=%r\n" % (hex(ip), rec+1, regs, stack, msg)).encode())
                                     continue
                                 # standard frame: rbp at [rbp], ret at [rbp+8]
                                 rbp = self.r(6)
