@@ -105,7 +105,8 @@ class StartupCPU(CPU):
                                     # repeated same trap: skip past int3;ud2 instead of unwinding
                                     try:
                                         regs = {n: hex(self.r(i)) for n, i in
-                                                [("AX",0),("CX",2),("DX",3),("SI",4),("DI",5),("SP",7)]}
+                                                [("AX",0),("CX",2),("DX",3),("SI",4),("DI",5),("SP",7),
+                                                 ("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BP",6)]}
                                         msg = self.string(self.r(5), 256)
                                         sp = self.r(7)
                                         bp = self.r(6)
@@ -148,6 +149,17 @@ class StartupCPU(CPU):
                                             if next_bp <= cur_bp or next_bp == 0:
                                                 break
                                             cur_bp = next_bp
+                                        # dump code around candidate JSC return addresses on stack
+                                        try:
+                                            seen = set()
+                                            for i in range(48):
+                                                v = int.from_bytes(self.u.mem_read(sp + i * 8, 8), "little")
+                                                if 0x220000000 <= v < 0x240000000 and v not in seen:
+                                                    seen.add(v)
+                                                    cb = bytes(self.u.mem_read(v - 0x20, 0x60)).hex()
+                                                    _os.write(2, ("LINOSX-DBG stack-code slot=%d addr=%s %s\n" % (i, hex(v), cb)).encode())
+                                        except Exception as _e2:
+                                            _os.write(2, ("LINOSX-DBG stack-code-error %r\n" % (_e2,)).encode())
                                     except Exception as _e:
                                         _os.write(2, ("LINOSX-DBG trap-dump-error %r\n" % (_e,)).encode())
                                     continue
