@@ -125,22 +125,29 @@ class StartupCPU(CPU):
                                     try:
                                         trap_bytes = bytes(self.u.mem_read(ip - 0x40, 0x80)).hex()
                                         _os.write(2, ("LINOSX-DBG trap-bytes ip=%s %s\n" % (hex(ip-0x40), trap_bytes)).encode())
-                                        caller = int.from_bytes(self.u.mem_read(bp + 8, 8), "little")
-                                        if 0x1000 < caller < 0x800000000000:
-                                            call_bytes = bytes(self.u.mem_read(caller - 0x40, 0x80)).hex()
-                                            _os.write(2, ("LINOSX-DBG caller-bytes ip=%s %s\n" % (hex(caller-0x40), call_bytes)).encode())
-                                            # also dump the function containing caller (scan back for push rbp)
-                                            fn = caller
-                                            for back in range(0, 0x400, 1):
-                                                try:
-                                                    b = bytes(self.u.mem_read(caller - back, 3))
-                                                except Exception:
-                                                    break
-                                                if b[:2] == b"\x55\x48" and b[2] == 0x89: # push rbp; mov rbp,rsp
-                                                    fn = caller - back
-                                                    break
-                                            fn_bytes = bytes(self.u.mem_read(fn, min(0x200, caller - fn + 0x80))).hex()
-                                            _os.write(2, ("LINOSX-DBG caller-fn ip=%s %s\n" % (hex(fn), fn_bytes)).encode())
+                                        # walk frames: bp -> caller, caller's caller, etc.
+                                        cur_bp = bp
+                                        for depth in range(4):
+                                            ret = int.from_bytes(self.u.mem_read(cur_bp + 8, 8), "little")
+                                            _os.write(2, ("LINOSX-DBG frame%d bp=%s ret=%s\n" % (depth, hex(cur_bp), hex(ret))).encode())
+                                            if 0x1000 < ret < 0x800000000000:
+                                                cbytes = bytes(self.u.mem_read(ret - 0x40, 0xc0)).hex()
+                                                _os.write(2, ("LINOSX-DBG frame%d-bytes ip=%s %s\n" % (depth, hex(ret-0x40), cbytes)).encode())
+                                                fn = ret
+                                                for back in range(0, 0x600, 1):
+                                                    try:
+                                                        bb = bytes(self.u.mem_read(ret - back, 3))
+                                                    except Exception:
+                                                        break
+                                                    if bb[:2] == b"\x55\x48" and bb[2] == 0x89:
+                                                        fn = ret - back
+                                                        break
+                                                fn_bytes = bytes(self.u.mem_read(fn, min(0x300, ret - fn + 0x100))).hex()
+                                                _os.write(2, ("LINOSX-DBG frame%d-fn ip=%s %s\n" % (depth, hex(fn), fn_bytes)).encode())
+                                            next_bp = int.from_bytes(self.u.mem_read(cur_bp, 8), "little")
+                                            if next_bp <= cur_bp or next_bp == 0:
+                                                break
+                                            cur_bp = next_bp
                                     except Exception as _e:
                                         _os.write(2, ("LINOSX-DBG trap-dump-error %r\n" % (_e,)).encode())
                                     continue
