@@ -16,10 +16,11 @@ class Sync:
         self.stats = {}
         self.socks = {}
         self.types = {}
+        self._objs = {}
         libs = (SYS, "/usr/lib/system/libxpc.dylib")
-        self.error = self.make("error", immortal=True)
+        self.error = self.make("error")
         for lib in libs:
-            for n in ("dictionary", "connection", "error"):
+            for n in ("dictionary", "connection", "error", "endpoint", "array", "bool", "string", "data"):
                 if n not in self.types:
                     self.types[n] = self.c.alloc(16)
                 self.k.globals[lib, "__xpc_type_" + n] = self.types[n]
@@ -29,18 +30,24 @@ class Sync:
                     self.k.functions[lib, "_xpc_" + n[4:]] = getattr(self, n)
 
     def make(self, t, **kw):
-        # Real xpc objects are OS_object-derived; NSObject-backed modeling can
-        # fail guest deallocation. Keep immortal for now to avoid dealloc crashes.
-        kw.setdefault("immortal", True)
-        return self.o.create(self.o.names["NSObject"], xpc=t, **kw)
+        # Opaque XPC handle: not an ObjC object. WebKit/JSC may apply its own
+        # retain/release/dealloc expectations; using objc-backed objects caused
+        # allocator/lifetime mismatches. Keep a small host-side table.
+        p = self.c.alloc(16)
+        self._objs[p] = {"xpc": t, "refs": 1, **kw}
+        return p
+
+    def _get(self, p):
+        return self._objs.get(p, {})
 
     def d(self, p):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         need(v.get("xpc") == "dictionary", "Expected XPC dictionary")
+        v.setdefault("fields", {})
         return v["fields"]
 
     def api_get_type(self, p, *_):
-        return self.types.get(self.o.obj.get(p, {}).get("xpc"), 0)
+        return self.types.get(self._get(p).get("xpc"), 0)
 
     def api_dictionary_create_empty(self, *_):
         return self.make("dictionary", fields={})
@@ -82,7 +89,7 @@ class Sync:
         return len(self.d(p))
 
     def api_dictionary_create_reply(self, msg, *_):
-        if msg not in self.o.obj:
+        if msg not in self._objs:
             return 0
         return self.make("dictionary", fields={})
 
@@ -123,7 +130,7 @@ class Sync:
         return 0
 
     def api_connection_get_name(self, p, *_):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         name = v.get("name", "") if v.get("xpc") == "connection" else ""
         return self.c.txt(name) if name else 0
 
@@ -151,7 +158,7 @@ class Sync:
         return self.make("dictionary", fields={})
 
     def api_copy_description(self, p, *_):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         return self.c.txt(f"<xpc {v.get('xpc','?')}>")
 
     def api_endpoint_create(self, *_):
@@ -245,8 +252,8 @@ class Sync:
             return 0
         p = self.make("connection", active=False, name=n, kind="named")
         exe = self._webkit_service_exe(n) if n.startswith("com.apple.WebKit.") else None
-        self.o.obj[p]["exe"] = exe
-        self.o.obj[p]["pending"] = []
+        self._objs.setdefault(p,{})["exe"] = exe
+        self._objs.setdefault(p,{})["pending"] = []
         self.stats.setdefault("xpc_create_names", [])
         if n not in self.stats["xpc_create_names"]:
             self.stats["xpc_create_names"].append(n)
@@ -258,7 +265,7 @@ class Sync:
         # assertions; keep object for now but do not auto-launch on activate
         # unless explicitly enabled.
         if n.startswith("com.apple.WebKit.") and not os.environ.get("LINOSX_XPC_LAUNCH_WEBKIT"):
-            self.o.obj[p]["no_launch"] = True
+            self._objs.setdefault(p,{})["no_launch"] = True
         return p
 
     def api_connection_create_mach_service(self, name, queue, flags, *_):
@@ -270,8 +277,8 @@ class Sync:
         if n.startswith("com.apple.WebKit."):
             p = self.make("connection", active=False, name=n, kind="mach")
             exe = self._webkit_service_exe(n)
-            self.o.obj[p]["exe"] = exe
-            self.o.obj[p]["pending"] = []
+            self._objs.setdefault(p,{})["exe"] = exe
+            self._objs.setdefault(p,{})["pending"] = []
             self.stats.setdefault("xpc_create_names", [])
             if n not in self.stats["xpc_create_names"]:
                 self.stats["xpc_create_names"].append(n)
@@ -323,7 +330,7 @@ class Sync:
 
     def _serialize_msg(self, msg):
         # best-effort: encode scalar/string/data fields from our dictionary object
-        if msg not in self.o.obj:
+        if msg not in self._objs:
             return {"op": "empty"}
         d = self.d(msg)
         out = {}
@@ -387,7 +394,7 @@ class Sync:
             return None
 
     def api_connection_activate(self, p, *_):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         if p in self.socks or v.get("xpc") == "connection":
             v["active"] = True
             if v.get("name", "").startswith("com.apple.WebKit.") and not v.get("no_launch"):
@@ -408,17 +415,17 @@ class Sync:
         return 0
 
     def api_connection_send_message(self, p, msg, *_):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         if v.get("xpc") == "connection":
             v.setdefault("pending", []).append(("send", msg))
         return 0
 
     def api_connection_send_message_with_reply(self, p, msg, queue, handler, *_):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         if v.get("xpc") == "connection":
             v.setdefault("pending", []).append(("send_reply", msg))
             t = v.get("transport")
-            if t and t.get("parent") and msg in self.o.obj:
+            if t and t.get("parent") and msg in self._objs:
                 try:
                     from session_services import encode
                     t["parent"].sendall(encode(self._serialize_msg(msg)))
@@ -433,10 +440,10 @@ class Sync:
             s.close()
 
     def api_connection_send_message_with_reply_sync(self, p, msg, *_):
-        v = self.o.obj.get(p, {})
+        v = self._get(p)
         if v.get("xpc") != "connection" or not v.get("active"):
             return self.error
-        d = self.d(msg) if msg in self.o.obj else {}
+        d = self.d(msg) if msg in self._objs else {}
         if p in self.socks:
             if not isinstance(d.get("op"), str):
                 return self.make("dictionary", fields={"code": 45})
@@ -452,7 +459,7 @@ class Sync:
         if t and t.get("parent"):
             try:
                 from session_services import encode, decode
-                b = encode(self._serialize_msg(msg) if msg in self.o.obj else {"op": "xpc"})
+                b = encode(self._serialize_msg(msg) if msg in self._objs else {"op": "xpc"})
                 sock = t["parent"]
                 sock.sendall(b)
                 r = decode(sock.recv(32768))
@@ -469,10 +476,19 @@ class Sync:
         return self.make("dictionary", fields={"code": 0})
 
     def api_retain(self, p, *_):
-        return self.o.o__objc_retain(p)
+        v = self._objs.get(p)
+        if v is not None:
+            v["refs"] = v.get("refs", 1) + 1
+        return p
 
     def api_release(self, p, *_):
-        self.o.o__objc_release(p)
+        v = self._objs.get(p)
+        if v is None:
+            return 0
+        v["refs"] = v.get("refs", 1) - 1
+        # Intentionally leak at zero for now; WebKit owns complex xpc graphs and
+        # premature host-side free can recreate the dealloc/lifetime crash.
+        return 0
 
     def close(self):
         for s in self.socks.values():
