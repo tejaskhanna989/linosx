@@ -104,17 +104,14 @@ class StartupCPU(CPU):
                                 if iprec >= 2:
                                     # repeated same trap: skip past int3;ud2 instead of unwinding
                                     try:
+                                        regs = {n: hex(self.r(i)) for n, i in
+                                                [("AX",0),("CX",2),("DX",3),("SI",4),("DI",5),("SP",7)]}
                                         msg = self.string(self.r(5), 256)
                                     except Exception:
-                                        msg = ""
-                                    try:
-                                        arg2 = hex(self.r(4))
-                                        arg3 = self.string(self.r(3), 256)
-                                    except Exception:
-                                        arg2, arg3 = "", ""
+                                        regs, msg = {}, ""
                                     self.w(IP, ip + 3)
                                     import os as _os
-                                    _os.write(2, ("LINOSX-DBG softtrap-skip ip=%s count=%s msg=%r a2=%s a3=%r\n" % (hex(ip), rec+1, msg, arg2, arg3)).encode())
+                                    _os.write(2, ("LINOSX-DBG softtrap-skip ip=%s count=%s regs=%r msg=%r\n" % (hex(ip), rec+1, regs, msg)).encode())
                                     continue
                                 # standard frame: rbp at [rbp], ret at [rbp+8]
                                 rbp = self.r(6)
