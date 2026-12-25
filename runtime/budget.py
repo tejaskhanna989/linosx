@@ -59,11 +59,15 @@ class StartupCPU(CPU):
                     raise Unsupported("Event/startup budget exceeded: " + reason)
                 self.reason = None
                 try:
-                    _ip0 = self.r(IP)
-                    if _ip0 == 0x222869620:
-                        _os2 = __import__("os")
-                        _regs = {n: hex(self.r(i)) for n, i in [("DI", 5), ("SI", 4), ("DX", 3), ("CX", 2), ("R8", 8), ("R9", 9), ("BX", 1), ("BP", 6), ("SP", 7)]}
-                        _os2.write(2, ("LINOSX-DBG dealloc-reporter args=%r\n" % (_regs,)).encode())
+                    if not getattr(self, '_dealloc_hooked', False):
+                        try:
+                            _b = bytes(self.u.mem_read(0x222869620, 2))
+                            if _b == b'\x55\x48':
+                                self._dealloc_orig = _b
+                                self.u.mem_write(0x222869620, b'\xcc\x0f')
+                                self._dealloc_hooked = True
+                        except Exception:
+                            pass
                     self.reason = self.native_step()
                 except NativeError as e:
                     ip = self.r(IP)
@@ -99,6 +103,22 @@ class StartupCPU(CPU):
                     except Exception:
                         code = b""
                     if code[:2] == b"\xcc\x0f":  # int3; ud2 soft-link/assert trap
+                        # Our one-shot probe hook for JSC dealloc reporter.
+                        if ip == 0x222869620 and not getattr(self, '_dealloc_reported', False):
+                            try:
+                                _os2 = __import__("os")
+                                _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
+                                _sp = self.r(7)
+                                _stack = ",".join(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")) for i in range(16))
+                                _os2.write(2, ("LINOSX-DBG dealloc-reporter-entry regs=%r stack=%s\n" % (_regs, _stack)).encode())
+                                # restore original bytes and continue execution
+                                orig = getattr(self, '_dealloc_orig', b'\x55\x48')
+                                self.u.mem_write(ip, orig)
+                                self._dealloc_reported = True
+                                self.w(IP, ip)
+                                continue
+                            except Exception as _e:
+                                __import__("os").write(2, ("LINOSX-DBG dealloc-reporter-hook-error %r\n" % (_e,)).encode())
                         rec = self.counts.get("<softlink-trap-recovery>", 0)
                         ipkey = "<softtrap-ip:" + hex(ip) + ">"
                         iprec = self.counts.get(ipkey, 0)
