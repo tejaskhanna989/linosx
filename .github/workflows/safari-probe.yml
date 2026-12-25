@@ -118,6 +118,26 @@ jobs:
               for i,pos in enumerate(found2[:3]):
                   chunk=b[max(0,pos-0x100):pos+0x200]
                   lines.append(f'assert{i} pos={hex(pos)} bytes={chunk.hex()}')
+              # find calls to reporter (pos = 0x2869620)
+              rep = found[0] if found else None
+              if rep is not None:
+                  import struct
+                  callers = []
+                  # scan for e8 rel32
+                  needle_call = b'\xe8'
+                  start=0
+                  while True:
+                      j=b.find(needle_call,start)
+                      if j<0 or j+5>len(b): break
+                      rel = struct.unpack_from('<i', b, j+1)[0]
+                      target = j+5+rel
+                      if target == rep:
+                          callers.append(j)
+                      start=j+1
+                  lines.append(f'reporter_callers={ [hex(x) for x in callers[:20]] }')
+                  for ci,cpos in enumerate(callers[:10]):
+                      chunk=b[max(0,cpos-0x100):cpos+0x200]
+                      lines.append(f'caller{ci} pos={hex(cpos)} bytes={chunk.hex()}')
           else:
               lines.append('no JSC binary found')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
