@@ -109,7 +109,7 @@ class StartupCPU(CPU):
                                         msg = self.string(self.r(5), 256)
                                         sp = self.r(7)
                                         bp = self.r(6)
-                                        stack = ",".join(hex(int.from_bytes(self.u.mem_read(sp + i * 8, 8), "little")) for i in range(16))
+                                        stack = ",".join(hex(int.from_bytes(self.u.mem_read(sp + i * 8, 8), "little")) for i in range(48))
                                         frame = ""
                                         try:
                                             frame = ",".join(hex(int.from_bytes(self.u.mem_read(bp + i * 8, 8), "little")) for i in range(8))
