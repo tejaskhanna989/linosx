@@ -121,6 +121,28 @@ class StartupCPU(CPU):
                                     self.w(IP, ip + 3)
                                     import os as _os
                                     _os.write(2, ("LINOSX-DBG softtrap-skip ip=%s count=%s regs=%r bp=%s stack=%s frame=%s msg=%r\n" % (hex(ip), rec+1, regs, hex(bp), stack, frame, msg)).encode())
+                                    # Dump code around trap and caller for JSC dealloc assert investigation.
+                                    try:
+                                        trap_bytes = bytes(self.u.mem_read(ip - 0x40, 0x80)).hex()
+                                        _os.write(2, ("LINOSX-DBG trap-bytes ip=%s %s\n" % (hex(ip-0x40), trap_bytes)).encode())
+                                        caller = int.from_bytes(self.u.mem_read(bp + 8, 8), "little")
+                                        if 0x1000 < caller < 0x800000000000:
+                                            call_bytes = bytes(self.u.mem_read(caller - 0x40, 0x80)).hex()
+                                            _os.write(2, ("LINOSX-DBG caller-bytes ip=%s %s\n" % (hex(caller-0x40), call_bytes)).encode())
+                                            # also dump the function containing caller (scan back for push rbp)
+                                            fn = caller
+                                            for back in range(0, 0x400, 1):
+                                                try:
+                                                    b = bytes(self.u.mem_read(caller - back, 3))
+                                                except Exception:
+                                                    break
+                                                if b[:2] == b"\x55\x48" and b[2] == 0x89: # push rbp; mov rbp,rsp
+                                                    fn = caller - back
+                                                    break
+                                            fn_bytes = bytes(self.u.mem_read(fn, min(0x200, caller - fn + 0x80))).hex()
+                                            _os.write(2, ("LINOSX-DBG caller-fn ip=%s %s\n" % (hex(fn), fn_bytes)).encode())
+                                    except Exception as _e:
+                                        _os.write(2, ("LINOSX-DBG trap-dump-error %r\n" % (_e,)).encode())
                                     continue
                                 # standard frame: rbp at [rbp], ret at [rbp+8]
                                 rbp = self.r(6)
