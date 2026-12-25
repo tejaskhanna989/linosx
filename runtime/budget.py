@@ -59,6 +59,11 @@ class StartupCPU(CPU):
                     raise Unsupported("Event/startup budget exceeded: " + reason)
                 self.reason = None
                 try:
+                    _ip0 = self.r(IP)
+                    if _ip0 == 0x222869620:
+                        _os2 = __import__("os")
+                        _regs = {n: hex(self.r(i)) for n, i in [("DI", 5), ("SI", 4), ("DX", 3), ("CX", 2), ("R8", 8), ("R9", 9), ("BX", 1), ("BP", 6), ("SP", 7)]}
+                        _os2.write(2, ("LINOSX-DBG dealloc-reporter args=%r\n" % (_regs,)).encode())
                     self.reason = self.native_step()
                 except NativeError as e:
                     ip = self.r(IP)
