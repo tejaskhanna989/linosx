@@ -83,6 +83,50 @@ jobs:
             wait $lp; echo "launch exit: $?" >> "$LOGDIR/launch.txt"
             cp "$XDG_RUNTIME_DIR/linosx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
           '
+      - name: Dump JSC dealloc site bytes
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY2' || true
+          import os, pathlib
+          root = pathlib.Path('/tmp/linosx-stp-app')
+          cands = [p for p in root.rglob('JavaScriptCore') if p.is_file() and '_CodeSignature' not in str(p)] if root.exists() else []
+          out = pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'probe-logs'/'jsc-dump.txt'
+          lines=[]
+          if cands:
+              p=cands[0]; b=p.read_bytes(); lines.append(f'using {p} size={len(b)}')
+              def be32(x,off): return int.from_bytes(x[off:off+4],'big')
+              def le32(x,off): return int.from_bytes(x[off:off+4],'little')
+              off=0
+              if be32(b,0) in (0xcafebabe,0xbebafeca):
+                  n=be32(b,4)
+                  for i in range(n):
+                      cpu=be32(b,8+i*20); o=be32(b,8+i*20+4)
+                      lines.append(f'arch cpu={hex(cpu)} off={o}')
+                      if cpu==0x01000007: off=o
+              magic=le32(b,off); is64=magic in (0xfeedfacf,0xcffaedfe); le=magic==0xfeedfacf
+              def u32(x,o): return int.from_bytes(x[o:o+4],'little' if le else 'big')
+              def u64(x,o): return int.from_bytes(x[o:o+8],'little' if le else 'big')
+              ncmds=u32(b,off+16); cmd_off=off+(32 if is64 else 28); segs=[]
+              for _ in range(ncmds):
+                  cmd=u32(b,cmd_off); cmdsz=u32(b,cmd_off+4)
+                  if cmd in (0x19,0x1):
+                      if is64: vmaddr=u64(b,cmd_off+24); vmsize=u64(b,cmd_off+32); fileoff=u64(b,cmd_off+40); filesize=u64(b,cmd_off+48)
+                      else: vmaddr=u32(b,cmd_off+24); vmsize=u32(b,cmd_off+28); fileoff=u32(b,cmd_off+32); filesize=u32(b,cmd_off+36)
+                      segs.append((vmaddr,vmsize,fileoff,filesize))
+                  cmd_off+=cmdsz
+              lines.append(f'segs={len(segs)} slice_off={off}')
+              def file_off_for_vm(vm):
+                  for vmaddr,vmsize,fileoff,filesize in segs:
+                      if vmaddr<=vm<vmaddr+vmsize: return off+fileoff+(vm-vmaddr)
+                  return None
+              for name,vmoff in [('assert_shim',0x1a38360),('reporter',0x2869600),('fault',0x1a383f0),('around_reporter_call',0x28695a0)]:
+                  fo=file_off_for_vm(vmoff); lines.append(f'{name} vmoff={hex(vmoff)} fileoff={fo}')
+                  if fo is not None and fo+0x400<=len(b): lines.append(f'{name} bytes={b[fo:fo+0x400].hex()}')
+          else:
+              lines.append('no JSC binary found')
+          out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
+          PY2
       - name: Summarize phase/stop
         if: always()
         shell: bash
