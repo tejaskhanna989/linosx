@@ -176,6 +176,18 @@ jobs:
               for ri,rpos in enumerate(rep_refs[:10]):
                   chunk=b[max(0,rpos-0x180):rpos+0x300]
                   lines.append(f'rref{ri} pos={hex(rpos)} bytes={chunk.hex()}')
+              # search for pointer to reporter
+              ptr = _st.pack('<Q', rep_off)
+              pstarts=[]
+              st=0
+              while True:
+                  j=b.find(ptr,st)
+                  if j<0: break
+                  pstarts.append(j); st=j+1
+              lines.append(f'reporter_ptr_refs={ [hex(x) for x in pstarts[:20]] }')
+              for pi,ppos in enumerate(pstarts[:10]):
+                  chunk=b[max(0,ppos-0x80):ppos+0x100]
+                  lines.append(f'pref{pi} pos={hex(ppos)} bytes={chunk.hex()}')
           else:
               lines.append('no JSC binary found')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
