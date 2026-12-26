@@ -234,6 +234,19 @@ class StartupCPU(CPU):
                                         _os2.write(2, ("LINOSX-DBG got %s@%s=%s\n" % (_name,hex(_slot),hex(_v))).encode())
                                     except Exception as _e:
                                         _os2.write(2, ("LINOSX-DBG got %s err=%r\n" % (_name,_e)).encode())
+                                # Evidence: NULL dealloc (ptr==NULL, reason==NULL) from WebKit
+                                # destructor path reaches reporter then crashes inside JSC report
+                                # formatting on Linux port. Skip reporter body for this exact case
+                                # so execution can continue to the next real stop.
+                                _di = self.r(5); _si = self.r(4); _dx = self.r(3)
+                                if _si == 0 and _dx == 0:
+                                    _os2.write(2, b"LINOSX-DBG dealloc-reporter-skip-null\n")
+                                    _ret = int.from_bytes(self.u.mem_read(_sp,8),'little')
+                                    self.w(0, 0)
+                                    self.w(7, _sp+8)
+                                    self.w(IP, _ret)
+                                    self._dealloc_reported = True
+                                    continue
                                 # restore original bytes and continue execution
                                 orig = getattr(self, '_dealloc_orig', b'\x55\x48')
                                 self.u.mem_write(ip, orig)
@@ -294,6 +307,17 @@ class StartupCPU(CPU):
                                 _os2.write(2, ("LINOSX-DBG dealloc-fn-entry n=%s regs=%r rdi_mem=%s frames=%s stack=%s\n" % (getattr(self,'_dealloc_fn_report_count',0), _regs, _rdi_mem, _frames, ",".join(_stack))).encode())
                                 for _c in _code:
                                     _os2.write(2, ("LINOSX-DBG dealloc-code %s\n" % _c).encode())
+                                # Skip NULL-dealloc report body to avoid secondary crash in JSC
+                                # reporter on Linux port; the actual NULL dealloc was already logged.
+                                _si=self.r(4); _dx=self.r(3)
+                                if _si == 0 and _dx == 0:
+                                    _os2.write(2, b"LINOSX-DBG dealloc-fn-skip-null\n")
+                                    _ret = int.from_bytes(self.u.mem_read(self.r(7),8),'little')
+                                    self.w(0, 0)
+                                    self.w(7, self.r(7)+8)
+                                    self.w(IP, _ret)
+                                    self._dealloc_fn_reported = True
+                                    continue
                                 orig = getattr(self, '_dealloc_fn_orig', b'\x55\x48\x89\xe5')
                                 self.u.mem_write(ip, orig)
                                 self._dealloc_fn_report_count = getattr(self, '_dealloc_fn_report_count', 0) + 1
