@@ -146,7 +146,12 @@ class StartupCPU(CPU):
                                         if _sv<=_cur or _sv==0: break
                                         _cur=_sv
                                     except Exception: break
-                                _os2.write(2, ("LINOSX-DBG dealloc-reporter-entry regs=%r frames=%s stack=%s\n" % (_regs, _frames, _stack)).encode())
+                                _mem = ''
+                                try:
+                                    _mem = bytes(self.u.mem_read(_sp - 0x40, 0x140)).hex()
+                                except Exception:
+                                    pass
+                                _os2.write(2, ("LINOSX-DBG dealloc-reporter-entry regs=%r frames=%s stack=%s mem@%s=%s\n" % (_regs, _frames, _stack, hex(_sp-0x40), _mem)).encode())
                                 # restore original bytes and continue execution
                                 orig = getattr(self, '_dealloc_orig', b'\x55\x48')
                                 self.u.mem_write(ip, orig)
