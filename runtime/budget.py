@@ -147,6 +147,18 @@ class StartupCPU(CPU):
                                     __import__('os').write(2, ("LINOSX-DBG bm12a0-installed orig=%s\n" % _b.hex()).encode())
                         except Exception:
                             pass
+                    if not getattr(self, '_bm133f_hooked', False) and getattr(self, '_bm133f_rearm', 0) <= self.blocks:
+                        try:
+                            _b = bytes(self.u.mem_read(0x2204f133f, 4))
+                            if _b[:3] == b'\x45\x85\xe4':
+                                self._bm133f_orig = _b
+                                self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90' + _b[3:4])
+                                self._bm133f_hooked = True
+                                if not getattr(self, '_bm133f_install_logged', False):
+                                    self._bm133f_install_logged = True
+                                    __import__('os').write(2, ("LINOSX-DBG bm133f-installed orig=%s\n" % _b.hex()).encode())
+                        except Exception:
+                            pass
                     if not getattr(self, '_bmalloc_hooked', False) and getattr(self, '_bmalloc_rearm_blocks', 0) <= self.blocks:
                         try:
                             _b = bytes(self.u.mem_read(0x2204f1350, 4))
@@ -234,19 +246,6 @@ class StartupCPU(CPU):
                                         _os2.write(2, ("LINOSX-DBG got %s@%s=%s\n" % (_name,hex(_slot),hex(_v))).encode())
                                     except Exception as _e:
                                         _os2.write(2, ("LINOSX-DBG got %s err=%r\n" % (_name,_e)).encode())
-                                # Evidence: NULL dealloc (ptr==NULL, reason==NULL) from WebKit
-                                # destructor path reaches reporter then crashes inside JSC report
-                                # formatting on Linux port. Skip reporter body for this exact case
-                                # so execution can continue to the next real stop.
-                                _di = self.r(5); _si = self.r(4); _dx = self.r(3)
-                                if _si == 0 and _dx == 0:
-                                    _os2.write(2, b"LINOSX-DBG dealloc-reporter-skip-null\n")
-                                    _ret = int.from_bytes(self.u.mem_read(_sp,8),'little')
-                                    self.w(0, 0)
-                                    self.w(7, _sp+8)
-                                    self.w(IP, _ret)
-                                    self._dealloc_reported = True
-                                    continue
                                 # restore original bytes and continue execution
                                 orig = getattr(self, '_dealloc_orig', b'\x55\x48')
                                 self.u.mem_write(ip, orig)
@@ -307,17 +306,6 @@ class StartupCPU(CPU):
                                 _os2.write(2, ("LINOSX-DBG dealloc-fn-entry n=%s regs=%r rdi_mem=%s frames=%s stack=%s\n" % (getattr(self,'_dealloc_fn_report_count',0), _regs, _rdi_mem, _frames, ",".join(_stack))).encode())
                                 for _c in _code:
                                     _os2.write(2, ("LINOSX-DBG dealloc-code %s\n" % _c).encode())
-                                # Skip NULL-dealloc report body to avoid secondary crash in JSC
-                                # reporter on Linux port; the actual NULL dealloc was already logged.
-                                _si=self.r(4); _dx=self.r(3)
-                                if _si == 0 and _dx == 0:
-                                    _os2.write(2, b"LINOSX-DBG dealloc-fn-skip-null\n")
-                                    _ret = int.from_bytes(self.u.mem_read(self.r(7),8),'little')
-                                    self.w(0, 0)
-                                    self.w(7, self.r(7)+8)
-                                    self.w(IP, _ret)
-                                    self._dealloc_fn_reported = True
-                                    continue
                                 orig = getattr(self, '_dealloc_fn_orig', b'\x55\x48\x89\xe5')
                                 self.u.mem_write(ip, orig)
                                 self._dealloc_fn_report_count = getattr(self, '_dealloc_fn_report_count', 0) + 1
@@ -457,6 +445,23 @@ class StartupCPU(CPU):
                             except Exception as _e:
                                 try: __import__('os').write(2,("LINOSX-DBG pas697-continue-error %r\n"%(_e,)).encode())
                                 except Exception: pass
+
+                        # Hook dealloc NULL-failure branch at 0x4f133f: if ptr(r14)==NULL force kind(r12d)=0
+                        if ip == 0x2204f133f:
+                            _r14 = self.r(14); _r12 = self.r(12)
+                            if _r14 == 0:
+                                try: __import__('os').write(2, ("LINOSX-DBG bm133f-null-noop r12(kind)=%s r14(ptr)=%s rdi=%s\n" % (hex(_r12),hex(_r14),hex(self.r(5)))).encode())
+                                except Exception: pass
+                                self.w(12, 0)
+                            try:
+                                orig=getattr(self,'_bm133f_orig',b'\x45\x85\xe4\x75')
+                                self.u.mem_write(ip, orig)
+                                self._bm133f_hooked = False
+                                self._bm133f_rearm = self.blocks + 200
+                                self.w(IP, ip)
+                                continue
+                            except Exception:
+                                pass
 
                         # Hook dealloc entry 0x4f12a0 (logs NULL ptr deallocs)
                         if ip == 0x2204f12a0:
