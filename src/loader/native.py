@@ -192,9 +192,8 @@ class Space:
             if _start <= _cand and _cand + 4 <= _end:
                 off = _cand - a
                 orig = b[off:off+4]
-                if orig[:3] == b'\x45\x85\xe4':
-                    b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
-                    import os as _os; _os.write(2, ("LINOSX-DBG native-patched-bm133f at=%s orig=%s\n" % (hex(_cand), orig.hex())).encode())
+                b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
+                import os as _os; _os.write(2, ("LINOSX-DBG native-patched-bm133f at=%s orig=%s\n" % (hex(_cand), orig.hex())).encode())
         i = 0
         v = memoryview(b)
         for fd, off, l in self.chunks(a, len(b)):
