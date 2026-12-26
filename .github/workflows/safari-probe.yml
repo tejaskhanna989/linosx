@@ -147,6 +147,35 @@ jobs:
               for ri,(rpos,m,tgt) in enumerate(refs[:10]):
                   chunk=b[max(0,rpos-0x180):rpos+0x300]
                   lines.append(f'sref{ri} pos={hex(rpos)} tgt={hex(tgt)} bytes={chunk.hex()}')
+              # find refs to reporter address 0x2869620
+              import struct as _st
+              rep_off = 0x2869620
+              rep_refs = []
+              # search for LEA rX,[rip+disp32] pointing to rep_off
+              for prefix, modrms in [(b'\x48\x8d',[0x3d,0x35,0x15,0x0d,0x05,0x0b,0x03,0x1d]), (b'\x4c\x8d',[0x05,0x0d,0x15,0x1d,0x25,0x2d,0x3d,0x35])]:
+                  for modrm in modrms:
+                      pat = prefix + bytes([modrm])
+                      start=0
+                      while True:
+                          j=b.find(pat,start)
+                          if j<0 or j+7>len(b): break
+                          rel=_st.unpack_from('<i',b,j+3)[0]
+                          if j+7+rel == rep_off:
+                              rep_refs.append(j)
+                          start=j+1
+              # also direct call e8
+              start=0
+              while True:
+                  j=b.find(b'\xe8',start)
+                  if j<0 or j+5>len(b): break
+                  rel=_st.unpack_from('<i',b,j+1)[0]
+                  if j+5+rel == rep_off:
+                      rep_refs.append(j)
+                  start=j+1
+              lines.append(f'reporter_addr_refs={ [hex(x) for x in rep_refs[:20]] }')
+              for ri,rpos in enumerate(rep_refs[:10]):
+                  chunk=b[max(0,rpos-0x180):rpos+0x300]
+                  lines.append(f'rref{ri} pos={hex(rpos)} bytes={chunk.hex()}')
           else:
               lines.append('no JSC binary found')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
