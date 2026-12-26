@@ -602,21 +602,23 @@ class StartupCPU(CPU):
                                 except Exception: pass
 
                         # Hook dealloc NULL-failure branch at 0x4f133f: if ptr(r14)==NULL force kind(r12d)=0
-                        if ip == 0x2204f133f:
+                        if (ip & 0xFFFFFF) == 0x4f133f:
                             _r14 = self.r(14); _r12 = self.r(12)
                             if _r14 == 0:
                                 try: __import__('os').write(2, ("LINOSX-DBG bm133f-null-noop r12(kind)=%s r14(ptr)=%s rdi=%s\n" % (hex(_r12),hex(_r14),hex(self.r(5)))).encode())
                                 except Exception: pass
                                 self.w(12, 0)
+                                _base = ip - 0x4f133f
                                 # fall through path: test r12d,r12d (ZF=1) then jne not taken => 0x4f1344
-                                self.w(IP, 0x2204f1344)
+                                self.w(IP, _base + 0x4f1344)
                                 continue
                             # non-null: emulate original test+jump by restoring? no - keep int3 and emulate
                             # test r12d,r12d sets ZF based on r12; jne taken if ZF==0
+                            _base = ip - 0x4f133f
                             if _r12 == 0:
-                                self.w(IP, 0x2204f1344)
+                                self.w(IP, _base + 0x4f1344)
                             else:
-                                self.w(IP, 0x2204f138b)
+                                self.w(IP, _base + 0x4f138b)
                             continue
 
                         # Hook dealloc entry 0x4f12a0 (logs NULL ptr deallocs)
