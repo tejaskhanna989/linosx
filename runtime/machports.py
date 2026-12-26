@@ -179,7 +179,11 @@ class Ports:
         if name or result != 0 or size >= 0x100000:
             try:
                 import os as _os
-                _os.write(2, ("LINOSX-DBG mach_vm_map task=%s req=%s size=%s mask=%s flags=%s name=%s result=%s\n" % (task, requested, hex(size) if isinstance(size,int) else size, hex(mask), hex(flags), name, result)).encode())
+                out = hex(self.k.c.q(address))
+            except Exception:
+                out = "?"
+            try:
+                _os.write(2, ("LINOSX-DBG mach_vm_map task=%s req=%s out=%s size=%s mask=%s flags=%s name=%s result=%s\n" % (task, requested, out, hex(size) if isinstance(size,int) else size, hex(mask), hex(flags), name, result)).encode())
             except Exception:
                 pass
         return result
