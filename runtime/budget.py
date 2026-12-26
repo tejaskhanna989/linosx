@@ -270,6 +270,28 @@ class StartupCPU(CPU):
                                         _os2.write(2, ("LINOSX-DBG got %s@%s=%s\n" % (_name,hex(_slot),hex(_v))).encode())
                                     except Exception as _e:
                                         _os2.write(2, ("LINOSX-DBG got %s err=%r\n" % (_name,_e)).encode())
+                                # install NULL-dealloc guard now (mappings correct during execution)
+                                if not getattr(self,'_bm133f_hooked_live',False):
+                                    try:
+                                        _blk = bytearray(self.u.mem_read(0x2204f1300, 0x100))
+                                        if _blk[0x3f:0x42] == b'\x45\x85\xe4':
+                                            _blk[0x3f:0x42] = b'\xcc\x0f\x90'
+                                            self.u.mem_write(0x2204f1300, bytes(_blk))
+                                            self._bm133f_orig = b'\x45\x85\xe4\x75'
+                                            self._bm133f_hooked = True
+                                            self._bm133f_hooked_live = True
+                                            _os2.write(2,b"LINOSX-DBG bm133f-installed-in-reporter\n")
+                                        else:
+                                            _os2.write(2, ("LINOSX-DBG bm133f-in-reporter-bytes=%s\n" % bytes(_blk[0x3f:0x43]).hex()).encode())
+                                    except Exception as _e:
+                                        _os2.write(2, ("LINOSX-DBG bm133f-in-reporter-err=%r\n" % (_e,)).encode())
+                                _si=self.r(4); _dx=self.r(3)
+                                if _si == 0 and _dx == 0:
+                                    _os2.write(2,b"LINOSX-DBG dealloc-reporter-return-null\n")
+                                    _ret = int.from_bytes(self.u.mem_read(_sp,8),'little')
+                                    self.w(0,0); self.w(7,_sp+8); self.w(IP,_ret)
+                                    self._dealloc_reported = True
+                                    continue
                                 # restore original bytes and continue execution
                                 orig = getattr(self, '_dealloc_orig', b'\x55\x48')
                                 self.u.mem_write(ip, orig)
@@ -282,6 +304,28 @@ class StartupCPU(CPU):
                         if ip == 0x221a383b0 and getattr(self, '_dealloc_fn_report_count', 0) < 6:
                             try:
                                 _os2 = __import__("os")
+                                # install NULL-dealloc guard now (mappings are correct during execution)
+                                if not getattr(self,'_bm133f_hooked_live',False):
+                                    try:
+                                        _blk = bytearray(self.u.mem_read(0x2204f1300, 0x100))
+                                        if _blk[0x3f:0x42] == b'\x45\x85\xe4':
+                                            _blk[0x3f:0x42] = b'\xcc\x0f\x90'
+                                            self.u.mem_write(0x2204f1300, bytes(_blk))
+                                            self._bm133f_orig = b'\x45\x85\xe4\x75'
+                                            self._bm133f_hooked = True
+                                            self._bm133f_hooked_live = True
+                                            _os2.write(2,b"LINOSX-DBG bm133f-installed-in-deallocfn\n")
+                                        else:
+                                            _os2.write(2, ("LINOSX-DBG bm133f-in-deallocfn-bytes=%s\n" % bytes(_blk[0x3f:0x43]).hex()).encode())
+                                    except Exception as _e:
+                                        _os2.write(2, ("LINOSX-DBG bm133f-in-deallocfn-err=%r\n" % (_e,)).encode())
+                                # For the known NULL/NULL case, return to avoid secondary crash in reporter.
+                                _si=self.r(4); _dx=self.r(3)
+                                if _si == 0 and _dx == 0:
+                                    _os2.write(2,b"LINOSX-DBG deallocfn-return-null\n")
+                                    _sp=self.r(7); _ret=int.from_bytes(self.u.mem_read(_sp,8),'little')
+                                    self.w(0,0); self.w(7,_sp+8); self.w(IP,_ret)
+                                    continue
                                 _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
                                 _sp = self.r(7)
                                 _bp = self.r(6)
