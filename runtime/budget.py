@@ -313,14 +313,13 @@ class StartupCPU(CPU):
                                     for _d in range(16):
                                         try:
                                             _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
-                                            # unwind past JSC dealloc functions to caller outside 0x4f1xxx
-                                    if 0x2204f0000 <= _rt < 0x2204f2000:
-                                        _target = (_cur, _sv, _rt)
-                                        # keep looking for outermost frame in this range
-                                        continue
+                                            if 0x2204f12a0 <= _rt < 0x2204f13b0:
+                                                _target = (_cur, _sv, _rt)
+                                                break
                                             if _sv<=_cur or _sv==0: break
                                             _cur=_sv
-                                        except Exception: break
+                                        except Exception:
+                                            break
                                     if _target:
                                         _fbp,_prev,_rt = _target
                                         try:
