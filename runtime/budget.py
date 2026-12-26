@@ -80,27 +80,30 @@ class StartupCPU(CPU):
                     # When JSC report hook is installed, force-install NULL-dealloc guard
                     if getattr(self, '_dealloc_fn_hooked', False) and not getattr(self, '_bm133f_hooked', False):
                         try:
-                            # force patch (write both the target addr and aligned block)
                             self._bm133f_orig = b'\x45\x85\xe4\x75'
+                            # patch all backing fds that contain this VA
+                            try:
+                                for _s in list(self.u.starts):
+                                    _n,_off,_pm = self.u.maps[_s]
+                                    if _s <= 0x2204f133f < _s+_n:
+                                        _fd = self.u.shared.get(_s, self.u.fd)
+                                        import os as _os
+                                        _os.pwrite(_fd, b'\xcc\x0f\x90\x75', _off + (0x2204f133f-_s))
+                                        _os.write(2, ("LINOSX-DBG bm133f-patched-fd2 start=%s\n" % hex(_s)).encode())
+                            except Exception as _e:
+                                __import__('os').write(2, ("LINOSX-DBG bm133f-fd2-err=%r\n" % (_e,)).encode())
                             try: self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90\x75')
                             except Exception: pass
-                            # also patch via aligned read-modify-write
-                            try:
-                                _blk = bytearray(self.u.mem_read(0x2204f1300, 0x100))
-                                if _blk[0x3f:0x42] == b'\x45\x85\xe4':
-                                    _blk[0x3f:0x42] = b'\xcc\x0f\x90'
-                                    self.u.mem_write(0x2204f1300, bytes(_blk))
-                            except Exception: pass
-                            # patch loader process memory directly (MAP_PRIVATE)
-                            try:
-                                _pid = self.u.p.pid
-                                with open(f'/proc/{_pid}/mem','r+b') as _f:
-                                    _f.seek(0x2204f133f); _f.write(b'\xcc\x0f\x90\x75')
-                                __import__('os').write(2, b"LINOSX-DBG bm133f-patched-proc\n")
-                            except Exception as _e:
-                                __import__('os').write(2, ("LINOSX-DBG bm133f-proc-err=%r\n" % (_e,)).encode())
                             self._bm133f_hooked = True
                             __import__('os').write(2, b"LINOSX-DBG bm133f-force-installed\n")
+                            # restart worker so MAP_PRIVATE mappings pick up patched fd
+                            if not getattr(self,'_bm133f_restarted',False):
+                                self._bm133f_restarted = True
+                                try:
+                                    self.u.drop()
+                                    __import__('os').write(2, b"LINOSX-DBG bm133f-drop-restart-early\n")
+                                except Exception as _e:
+                                    __import__('os').write(2, ("LINOSX-DBG bm133f-drop-err=%r\n" % (_e,)).encode())
                         except Exception as _e:
                             _n=getattr(self,'_bm133f_late_err_n',0); self._bm133f_late_err_n=_n+1
                             if _n < 3:
@@ -310,9 +313,11 @@ class StartupCPU(CPU):
                                     for _d in range(16):
                                         try:
                                             _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
-                                            if 0x2204f12a0 <= _rt < 0x2204f13b0:
-                                                _target = (_cur, _sv, _rt)
-                                                break
+                                            # unwind past JSC dealloc functions to caller outside 0x4f1xxx
+                                    if 0x2204f0000 <= _rt < 0x2204f2000:
+                                        _target = (_cur, _sv, _rt)
+                                        # keep looking for outermost frame in this range
+                                        continue
                                             if _sv<=_cur or _sv==0: break
                                             _cur=_sv
                                         except Exception: break
