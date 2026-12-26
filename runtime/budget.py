@@ -160,7 +160,26 @@ class StartupCPU(CPU):
                                         _cur = _saved
                                     except Exception:
                                         break
+                                # dump code around frame return addresses
+                                _code = []
+                                for _fp, _ra in _frames[:6]:
+                                    try:
+                                        _ra_i = int(_ra, 16)
+                                        if 0x100000000 < _ra_i < 0x800000000000:
+                                            _cb = bytes(self.u.mem_read(_ra_i - 0x60, 0x100)).hex()
+                                            _code.append("%s:%s" % (_ra, _cb))
+                                    except Exception:
+                                        pass
+                                # also dump around known stack code addrs
+                                for _name,_addr in [('c8adec',0x220c8adec),('c8b15a',0x220c8b15a),('4f1340',0x2204f1340),('wk206bf',0x2300206bf),('wk16aa9c9',0x2316aa9c9)]:
+                                    try:
+                                        _cb = bytes(self.u.mem_read(_addr - 0x60, 0x100)).hex()
+                                        _code.append("%s@%s:%s" % (_name, hex(_addr), _cb))
+                                    except Exception:
+                                        pass
                                 _os2.write(2, ("LINOSX-DBG dealloc-fn-entry n=%s regs=%r rdi_mem=%s frames=%s stack=%s\n" % (getattr(self,'_dealloc_fn_report_count',0), _regs, _rdi_mem, _frames, ",".join(_stack))).encode())
+                                for _c in _code:
+                                    _os2.write(2, ("LINOSX-DBG dealloc-code %s\n" % _c).encode())
                                 orig = getattr(self, '_dealloc_fn_orig', b'\x55\x48\x89\xe5')
                                 self.u.mem_write(ip, orig)
                                 self._dealloc_fn_report_count = getattr(self, '_dealloc_fn_report_count', 0) + 1
