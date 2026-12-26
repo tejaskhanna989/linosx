@@ -315,9 +315,14 @@ class StartupCPU(CPU):
                                             self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))        # RBP
                                         except Exception:
                                             pass
-                                        self.w(7, _fbp - 0xA8)  # RSP
+                                        # release lock manually, then jump to epilogue
+                                        try:
+                                            self.u.mem_write(0x22b611f4, (0).to_bytes(4,'little'))
+                                        except Exception:
+                                            pass
+                                        self.w(7, _fbp - 0x20)  # RSP at pop sequence
                                         self.w(0, 0)
-                                        self.w(IP, 0x2204f1344)
+                                        self.w(IP, 0x2204f1364)
                                         try:
                                             self.u.drop()
                                             _os2.write(2,b"LINOSX-DBG bm133f-drop-restart\n")
@@ -382,7 +387,9 @@ class StartupCPU(CPU):
                                             self.w(15,int.from_bytes(self.u.mem_read(_fbp-0x8,8),'little'))
                                             self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))
                                         except Exception: pass
-                                        self.w(7,_fbp-0xA8); self.w(0,0); self.w(IP,0x2204f1344)
+                                        try: self.u.mem_write(0x22b611f4,(0).to_bytes(4,'little'))
+                                        except Exception: pass
+                                        self.w(7,_fbp-0x20); self.w(0,0); self.w(IP,0x2204f1364)
                                         try: self.u.drop()
                                         except Exception: pass
                                         _os2.write(2,b"LINOSX-DBG deallocfn-unwind-null\n")
