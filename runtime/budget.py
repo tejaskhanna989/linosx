@@ -98,21 +98,25 @@ class StartupCPU(CPU):
                     if not getattr(self, '_didfail_hooked', False):
                         try:
                             _b = bytes(self.u.mem_read(0x22286d6a0, 4))
-                            if _b[:1] == b'\x55':
+                            if len(_b) == 4:
                                 self._didfail_orig = _b
                                 self.u.mem_write(0x22286d6a0, b'\xcc\x0f\x90\x90')
                                 self._didfail_hooked = True
-                        except Exception:
-                            pass
+                                __import__('os').write(2, ("LINOSX-DBG didfail-installed orig=%s\n" % _b.hex()).encode())
+                        except Exception as _e:
+                            try: __import__('os').write(2, ("LINOSX-DBG didfail-install-err %r\n" % (_e,)).encode())
+                            except Exception: pass
                     if not getattr(self, '_pas697_hooked', False):
                         try:
                             _b = bytes(self.u.mem_read(0x22869700, 4))
-                            if _b[:1] == b'\x55':
+                            if len(_b) == 4:
                                 self._pas697_orig = _b
                                 self.u.mem_write(0x22869700, b'\xcc\x0f\x90\x90')
                                 self._pas697_hooked = True
-                        except Exception:
-                            pass
+                                __import__('os').write(2, ("LINOSX-DBG pas697-installed orig=%s\n" % _b.hex()).encode())
+                        except Exception as _e:
+                            try: __import__('os').write(2, ("LINOSX-DBG pas697-install-err %r\n" % (_e,)).encode())
+                            except Exception: pass
                     if not getattr(self, '_bm13b0_hooked', False):
                         try:
                             _b = bytes(self.u.mem_read(0x2204f13b0, 4))
