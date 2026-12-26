@@ -71,6 +71,13 @@ class Ports:
         except VMError:
             return 3
         self.k.c.pq(address, result)
+        if size >= 0x100000 or getattr(self, '_vm_alloc_log_n', 0) < 40:
+            self._vm_alloc_log_n = getattr(self, '_vm_alloc_log_n', 0) + 1
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_allocate task=%s hint=%s size=%s flags=%s result=0 out=%s\n" % (task, hex(hint), hex(size), hex(flags), hex(result))).encode())
+            except Exception:
+                pass
         return 0
 
     api_vm_allocate = api_mach_vm_allocate
@@ -166,9 +173,15 @@ class Ports:
         log = getattr(self, "map_log", None)
         if log is None:
             log = self.map_log = []
-        if len(log) < 16:
+        if len(log) < 64:
             log.append({"address": requested, "out": hex(address), "size": size, "mask": hex(mask),
                         "flags": hex(flags), "name": name, "result": result})
+        if name or result != 0 or size >= 0x100000:
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_map task=%s req=%s size=%s mask=%s flags=%s name=%s result=%s\n" % (task, requested, hex(size) if isinstance(size,int) else size, hex(mask), hex(flags), name, result)).encode())
+            except Exception:
+                pass
         return result
 
     def _mach_vm_map(self, task, address, size, mask, flags, name):
