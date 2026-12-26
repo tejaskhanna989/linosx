@@ -157,8 +157,14 @@ class StartupCPU(CPU):
                                 if not getattr(self, '_bm133f_install_logged', False):
                                     self._bm133f_install_logged = True
                                     __import__('os').write(2, ("LINOSX-DBG bm133f-installed orig=%s\n" % _b.hex()).encode())
-                        except Exception:
-                            pass
+                            elif not getattr(self,'_bm133f_seen',False):
+                                self._bm133f_seen=True
+                                __import__('os').write(2, ("LINOSX-DBG bm133f-bytes orig=%s\n" % _b.hex()).encode())
+                        except Exception as _e:
+                            if not getattr(self,'_bm133f_err',False):
+                                self._bm133f_err=True
+                                try: __import__('os').write(2, ("LINOSX-DBG bm133f-install-err %r\n" % (_e,)).encode())
+                                except Exception: pass
                     if not getattr(self, '_bmalloc_hooked', False) and getattr(self, '_bmalloc_rearm_blocks', 0) <= self.blocks:
                         try:
                             _b = bytes(self.u.mem_read(0x2204f1350, 4))
