@@ -121,23 +121,32 @@ jobs:
               # search for the format string
               import struct
               sneedle = b'deallocation did fail at %p: %s'
-              spos = b.find(sneedle)
-              lines.append(f'dealloc_string_pos={hex(spos) if spos>=0 else spos}')
-              if spos >= 0:
-                  refs = []
-                  pat = b'\x48\x8d\x3d'  # lea rdi,[rip+disp32]
-                  start=0
-                  while True:
-                      j=b.find(pat,start)
-                      if j<0 or j+7>len(b): break
-                      rel = struct.unpack_from('<i', b, j+3)[0]
-                      if j+7+rel == spos:
-                          refs.append((j, 0x3d))
-                      start=j+1
-                  lines.append(f'string_refs={ [(hex(j),hex(m)) for j,m in refs[:20]] }')
-                  for ri,(rpos,m) in enumerate(refs[:10]):
-                      chunk=b[max(0,rpos-0x180):rpos+0x300]
-                      lines.append(f'sref{ri} pos={hex(rpos)} bytes={chunk.hex()}')
+              spos_all = []
+              st=0
+              while True:
+                  i=b.find(sneedle,st)
+                  if i<0: break
+                  spos_all.append(i); st=i+1
+              # also include the known guest-referenced offset
+              for known in [0x29fccd3]:
+                  if known < len(b): spos_all.append(known)
+              lines.append(f'dealloc_string_pos={ [hex(x) for x in spos_all] }')
+              refs = []
+              pat = b'\x48\x8d\x3d'  # lea rdi,[rip+disp32]
+              start=0
+              targets = set(spos_all)
+              while True:
+                  j=b.find(pat,start)
+                  if j<0 or j+7>len(b): break
+                  rel = struct.unpack_from('<i', b, j+3)[0]
+                  tgt = j+7+rel
+                  if tgt in targets:
+                      refs.append((j, 0x3d, tgt))
+                  start=j+1
+              lines.append(f'string_refs={ [(hex(j),hex(m),hex(t)) for j,m,t in refs[:20]] }')
+              for ri,(rpos,m,tgt) in enumerate(refs[:10]):
+                  chunk=b[max(0,rpos-0x180):rpos+0x300]
+                  lines.append(f'sref{ri} pos={hex(rpos)} tgt={hex(tgt)} bytes={chunk.hex()}')
           else:
               lines.append('no JSC binary found')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
