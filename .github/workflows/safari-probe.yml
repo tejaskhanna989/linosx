@@ -188,6 +188,11 @@ jobs:
               for pi,ppos in enumerate(pstarts[:10]):
                   chunk=b[max(0,ppos-0x80):ppos+0x100]
                   lines.append(f'pref{pi} pos={hex(ppos)} bytes={chunk.hex()}')
+              # dump specific offsets of interest
+              for name,off in [('dealloc_fn',0x1a383b0),('stack_c8adec',0xc8adec),('stack_c8b15a',0xc8b15a),('stack_29f9ea3',0x29f9ea3),('stack_3a6b',0x3a6b)]:
+                  if off < len(b):
+                      chunk=b[max(0,off-0x80):min(len(b),off+0x200)]
+                      lines.append(f'{name} pos={hex(off)} bytes={chunk.hex()}')
           else:
               lines.append('no JSC binary found')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
