@@ -119,6 +119,7 @@ jobs:
                   chunk=b[max(0,pos-0x100):pos+0x200]
                   lines.append(f'assert{i} pos={hex(pos)} bytes={chunk.hex()}')
               # search for the format string
+              import struct
               sneedle = b'deallocation did fail at %p: %s'
               spos = b.find(sneedle)
               lines.append(f'dealloc_string_pos={hex(spos) if spos>=0 else spos}')
