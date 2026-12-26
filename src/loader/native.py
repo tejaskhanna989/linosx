@@ -172,6 +172,14 @@ class Space:
             a += l
 
     def mem_write(self, a, b):
+        b = bytes(b)
+        # JSC NULL-dealloc guard: patch 0x4f133f (test r12d,r12d) -> int3 hook
+        patch_addr = 0x2204f133f
+        if a <= patch_addr and patch_addr + 4 <= a + len(b):
+            off = patch_addr - a
+            orig = b[off:off+4]
+            if orig[:3] == b'\x45\x85\xe4':
+                b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
         i = 0
         v = memoryview(b)
         for fd, off, l in self.chunks(a, len(b)):
