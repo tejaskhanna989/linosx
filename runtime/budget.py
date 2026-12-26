@@ -77,6 +77,27 @@ class StartupCPU(CPU):
                                 self._dealloc_fn_hooked = True
                         except Exception:
                             pass
+                    # When JSC report hook is installed, force-install NULL-dealloc guard
+                    if getattr(self, '_dealloc_fn_hooked', False) and not getattr(self, '_bm133f_hooked', False):
+                        try:
+                            _b = bytes(self.u.mem_read(0x2204f133f, 4))
+                            if _b[:3] == b'\x45\x85\xe4':
+                                self._bm133f_orig = _b
+                                self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90' + _b[3:4])
+                                self._bm133f_hooked = True
+                                __import__('os').write(2, ("LINOSX-DBG bm133f-installed-late orig=%s\n" % _b.hex()).encode())
+                            elif _b[:3] == b'\xcc\x0f\x90':
+                                self._bm133f_hooked = True
+                            else:
+                                # log periodically
+                                _n=getattr(self,'_bm133f_late_n',0); self._bm133f_late_n=_n+1
+                                if _n < 5:
+                                    __import__('os').write(2, ("LINOSX-DBG bm133f-late-bytes orig=%s\n" % _b.hex()).encode())
+                        except Exception as _e:
+                            _n=getattr(self,'_bm133f_late_err_n',0); self._bm133f_late_err_n=_n+1
+                            if _n < 3:
+                                try: __import__('os').write(2, ("LINOSX-DBG bm133f-late-err %r\n" % (_e,)).encode())
+                                except Exception: pass
                     if not getattr(self, '_wk207_hooked', False):
                         try:
                             _b = bytes(self.u.mem_read(0x2300206e4, 4))
