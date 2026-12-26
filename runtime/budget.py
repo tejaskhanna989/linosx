@@ -218,29 +218,30 @@ class StartupCPU(CPU):
                                 __import__("os").write(2, ("LINOSX-DBG dealloc-fn-hook-error %r\n" % (_e,)).encode())
 
                         # Hook reporter variant 0x28696a0
-                        if ip == 0x2228696a0 and not getattr(self, '_rep6a0_reported', False):
+                        if ip == 0x2228696a0:
+                            _n = getattr(self, '_rep6a0_n', 0)
+                            _di = self.r(5); _si = self.r(4)
+                            if _n < 30:
+                                try:
+                                    _os2 = __import__("os")
+                                    _sp = self.r(7); _bp = self.r(6)
+                                    _stack = []
+                                    for i in range(24):
+                                        try: _stack.append(hex(int.from_bytes(self.u.mem_read(_sp+i*8,8),'little')))
+                                        except Exception: _stack.append('?')
+                                    _os2.write(2, ("LINOSX-DBG rep6a0-entry n=%s di=%s si=%s dx=%s cx=%s r8=%s r9=%s stack=%s\n" % (_n,hex(_di),hex(_si),hex(self.r(3)),hex(self.r(2)),hex(self.r(8)),hex(self.r(9)),','.join(_stack))).encode())
+                                except Exception:
+                                    pass
+                            self._rep6a0_n = _n + 1
                             try:
-                                _os2 = __import__("os")
-                                _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
-                                _sp = self.r(7); _bp = self.r(6)
-                                _stack = []
-                                for i in range(32):
-                                    try: _stack.append(hex(int.from_bytes(self.u.mem_read(_sp+i*8,8),'little')))
-                                    except Exception: _stack.append('?')
-                                _frames=[]
-                                _cur=_bp
-                                for _d in range(8):
-                                    try:
-                                        _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
-                                        _frames.append((hex(_cur),hex(_rt)))
-                                        if _sv<=_cur or _sv==0: break
-                                        _cur=_sv
-                                    except Exception: break
-                                _os2.write(2, ("LINOSX-DBG rep6a0-entry regs=%r frames=%s stack=%s\n" % (_regs,_frames,','.join(_stack))).encode())
                                 orig = getattr(self, '_rep6a0_orig', b'\x55\x48\x89\xe5')
                                 self.u.mem_write(ip, orig)
-                                self._rep6a0_reported = True
-                                self.w(IP, ip)
+                                _sp = self.r(7) - 8
+                                self.w(7, _sp)
+                                self.u.mem_write(_sp, int(self.r(6)).to_bytes(8,'little'))
+                                self.w(6, _sp)
+                                self.w(IP, ip + 4)
+                                self._rep6a0_hooked = False
                                 continue
                             except Exception as _e:
                                 __import__('os').write(2, ("LINOSX-DBG rep6a0-hook-error %r\n" % (_e,)).encode())
