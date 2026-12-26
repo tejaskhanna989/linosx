@@ -176,24 +176,17 @@ class Space:
         # JSC NULL-dealloc guard: patch 0x4f133f (test r12d,r12d) -> int3 hook
         # JSC base can slide; offset 0x4f133f is stable.
         _target_off = 0x4f133f
-        _page_base = a & ~0xFFF
-        # check aligned candidate
-        for _candidate in (_page_base + (_target_off & ~0xFFF) + (_target_off & 0xFFF),):
-            # compute candidate address whose page+offset matches
-            pass
-        # scan: find address in range with low bits matching offset
-        _start = a
-        _end = a + len(b)
-        # (addr & 0xFFFFFF) == _target_off
         _mask = 0xFFFFFF
-        _base0 = (_start & ~_mask)
+        _base0 = (a & ~_mask)
         for _try_base in (_base0, _base0 + (_mask+1)):
             _cand = _try_base + _target_off
-            if _start <= _cand and _cand + 4 <= _end:
+            if a <= _cand and _cand + 4 <= a + len(b):
                 off = _cand - a
                 orig = b[off:off+4]
-                b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
-                import os as _os; _os.write(2, ("LINOSX-DBG native-patched-bm133f at=%s orig=%s\n" % (hex(_cand), orig.hex())).encode())
+                # Only patch known JSC dealloc-site bytes (or already patched)
+                if orig[:3] in (b'\x45\x85\xe4', b'\x02\xbf\x47', b'\xcc\x0f\x90'):
+                    b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
+                    import os as _os; _os.write(2, ("LINOSX-DBG native-patched-bm133f at=%s orig=%s\n" % (hex(_cand), orig.hex())).encode())
         i = 0
         v = memoryview(b)
         for fd, off, l in self.chunks(a, len(b)):
