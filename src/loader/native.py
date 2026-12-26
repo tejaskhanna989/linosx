@@ -128,10 +128,22 @@ class Space:
             raise
 
     def mem_protect(self, a, n, pm):
-        if a not in self.maps or self.maps[a][0] != n or pm not in (0, 1, 3, 4, 5) or (a in self.shared and pm & 4):
+        if pm not in (0, 1, 3, 4, 5):
             raise NativeError("Unsupported protection change")
-        self.drop()
-        self.maps[a] = (n, self.maps[a][1], pm)
+        if a in self.maps and self.maps[a][0] == n:
+            if a in self.shared and pm & 4:
+                raise NativeError("Unsupported protection change")
+            self.drop()
+            self.maps[a] = (n, self.maps[a][1], pm)
+            return
+        # Subrange protect: allow when fully inside a known mapping.
+        for s, (sn, off, spm) in self.maps.items():
+            if s <= a and a + n <= s + sn:
+                if pm & 4 and not (spm & 4):
+                    raise NativeError("Unsupported protection change")
+                self.drop()
+                return
+        raise NativeError("Unsupported protection change")
 
     def mem_unmap(self, a, n):
         if self.maps[a][0] != n:
