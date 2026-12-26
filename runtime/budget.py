@@ -219,6 +219,54 @@ class StartupCPU(CPU):
                 except NativeError as e:
                     ip = self.r(IP)
                     msg = str(e)
+                    # JSC deallocation_did_fail (base-independent) - NULL ptr case
+                    if "execute fault" in msg and (ip & 0xFFFFFF) in (0x8696A0, 0x869700, 0x2869620, 0x1A383B0):
+                        _os2 = __import__('os')
+                        _jsc_base = ip - (ip & 0xFFFFFF)
+                        _os2.write(2, ("LINOSX-DBG dealloc-fault ip=%s base=%s\n" % (hex(ip), hex(_jsc_base))).encode())
+                        # patch bm133f guard for future
+                        try:
+                            self.u.mem_write(_jsc_base + 0x4F133F, b'\xcc\x0f\x90\x75')
+                            _os2.write(2, b"LINOSX-DBG bm133f-patched-from-fault\n")
+                        except Exception:
+                            pass
+                        # unwind to 0x4f12a0 unlock+return
+                        _bp = self.r(6); _sp = self.r(7)
+                        _target = None; _cur=_bp
+                        for _d in range(16):
+                            try:
+                                _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                if 0x4F12A0 <= (_rt - _jsc_base) < 0x4F13B0:
+                                    _target=(_cur,_sv,_rt); break
+                                if _sv<=_cur or _sv==0: break
+                                _cur=_sv
+                            except Exception: break
+                        if _target:
+                            _fbp,_prev,_rt=_target
+                            try:
+                                self.w(1, int.from_bytes(self.u.mem_read(_fbp-0x20,8),'little'))
+                                self.w(12,int.from_bytes(self.u.mem_read(_fbp-0x18,8),'little'))
+                                self.w(14,int.from_bytes(self.u.mem_read(_fbp-0x10,8),'little'))
+                                self.w(15,int.from_bytes(self.u.mem_read(_fbp-0x8,8),'little'))
+                                self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))
+                            except Exception: pass
+                            try: self.u.mem_write(_jsc_base + 0x22B611F4 - 0x220000000 + 0x220000000, (0).to_bytes(4,'little'))
+                            except Exception: pass
+                            # also try to release lock at known offset 0x2b611f4
+                            try: self.u.mem_write(_jsc_base + 0x2B611F4, (0).to_bytes(4,'little'))
+                            except Exception: pass
+                            self.w(7,_fbp-0x20); self.w(0,0); self.w(IP,_jsc_base+0x4F1364)
+                            try: self.u.drop()
+                            except Exception: pass
+                            _os2.write(2,b"LINOSX-DBG dealloc-fault-unwind\n")
+                            continue
+                        # no frame: just return 0
+                        try:
+                            _ret=int.from_bytes(self.u.mem_read(_sp,8),'little')
+                            self.w(7,_sp+8); self.w(IP,_ret); self.w(0,0)
+                            _os2.write(2,b"LINOSX-DBG dealloc-fault-ret\n")
+                            continue
+                        except Exception: pass
                     if ip == 0 and "execute fault" in msg:
                         rec = self.counts.get("<null-call-recovery>", 0)
                         if rec < 64:
@@ -251,7 +299,7 @@ class StartupCPU(CPU):
                         code = b""
                     if code[:2] == b"\xcc\x0f":  # int3; ud2 soft-link/assert trap
                         # Our one-shot probe hook for JSC dealloc reporter.
-                        if ip == 0x222869620 and not getattr(self, '_dealloc_reported', False):
+                        if (ip & 0xFFFFFF) == 0x2869620 and not getattr(self, '_dealloc_reported', False):
                             try:
                                 _os2 = __import__("os")
                                 _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
@@ -360,7 +408,7 @@ class StartupCPU(CPU):
                             except Exception as _e:
                                 __import__("os").write(2, ("LINOSX-DBG dealloc-reporter-hook-error %r\n" % (_e,)).encode())
                         # Hook deallocator function entry (0x1a383b0) to capture args/caller.
-                        if ip == 0x221a383b0 and getattr(self, '_dealloc_fn_report_count', 0) < 6:
+                        if (ip & 0xFFFFFF) == 0x1a383b0 and getattr(self, '_dealloc_fn_report_count', 0) < 6:
                             try:
                                 _os2 = __import__("os")
                                 # install NULL-dealloc guard now (mappings are correct during execution)
