@@ -234,11 +234,27 @@ class Ports:
                 pass
         if flags & 1:  # VM_FLAGS_ANYWHERE
             try:
-                result = self.k.avm.place(0, length, align)
+                preferred = 0
+                # bmalloc/libpas x86_64 gigacage probe: reserve at canonical base.
+                if length == 0x100000000 and align == 0x100000000 and hint == 0:
+                    preferred = 0x38000000000
+                result = self.k.avm.place(preferred, length, align)
                 result = self.k.avm.map(result, length, 3, 0x1012, 0xFFFFFFFF, 0)
             except VMError:
-                return 3
+                try:
+                    result = self.k.avm.place(0, length, align)
+                    result = self.k.avm.map(result, length, 3, 0x1012, 0xFFFFFFFF, 0)
+                except VMError:
+                    return 3
             c.pq(address, result)
+            try:
+                import os as _os
+                n3 = getattr(self, '_vm_map_any_n', 0)
+                if n3 < 200:
+                    self._vm_map_any_n = n3 + 1
+                    _os.write(2, ("LINOSX-DBG map_anonymous anywhere out=%s size=%s align=%s\n" % (hex(result), hex(length), hex(align))).encode())
+            except Exception:
+                pass
             return 0
         if hint % PAGE or (mask and hint & mask):
             return 1  # KERN_INVALID_ADDRESS
