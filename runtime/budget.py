@@ -80,21 +80,16 @@ class StartupCPU(CPU):
                     # When JSC report hook is installed, force-install NULL-dealloc guard
                     if getattr(self, '_dealloc_fn_hooked', False) and not getattr(self, '_bm133f_hooked', False):
                         try:
-                            # read from aligned base to avoid misrouted reads
-                            _blk = bytes(self.u.mem_read(0x2204f1300, 0x100))
-                            _b = _blk[0x3f:0x43]
-                            if _b[:3] == b'\x45\x85\xe4':
-                                self._bm133f_orig = _b
-                                self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90' + _b[3:4])
-                                self._bm133f_hooked = True
-                                __import__('os').write(2, ("LINOSX-DBG bm133f-installed-late orig=%s\n" % _b.hex()).encode())
-                            elif _b[:3] == b'\xcc\x0f\x90':
-                                self._bm133f_orig = b'\x45\x85\xe4' + _b[3:4]
-                                self._bm133f_hooked = True
-                            else:
-                                _n=getattr(self,'_bm133f_late_n',0); self._bm133f_late_n=_n+1
-                                if _n < 5:
-                                    __import__('os').write(2, ("LINOSX-DBG bm133f-late-bytes orig=%s blk3f=%s\n" % (b'?', _b.hex())).encode())
+                            # force patch (write both the target addr and aligned block)
+                            self._bm133f_orig = b'\x45\x85\xe4\x75'
+                            self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90\x75')
+                            # also patch via aligned read-modify-write
+                            _blk = bytearray(self.u.mem_read(0x2204f1300, 0x100))
+                            if _blk[0x3f:0x42] == b'\x45\x85\xe4':
+                                _blk[0x3f:0x42] = b'\xcc\x0f\x90'
+                                self.u.mem_write(0x2204f1300, bytes(_blk))
+                            self._bm133f_hooked = True
+                            __import__('os').write(2, b"LINOSX-DBG bm133f-force-installed\n")
                         except Exception as _e:
                             _n=getattr(self,'_bm133f_late_err_n',0); self._bm133f_late_err_n=_n+1
                             if _n < 3:
