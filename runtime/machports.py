@@ -219,14 +219,32 @@ class Ports:
             c.pq(address, hint)
             return 0
         if not corridor(hint, end):
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG map_anonymous bad-corridor hint=%s end=%s\n" % (hex(hint), hex(end))).encode())
+            except Exception:
+                pass
             return 1
         try:
             result = self.k.avm.map(
                 hint, length, 3, 0x1012 if flags & 0x4000 else 0x1002, 0xffffffff, 0
             )
-        except VMError:
+        except VMError as e:
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG map_anonymous vmerr hint=%s size=%s err=%s\n" % (hex(hint), hex(length), e)).encode())
+            except Exception:
+                pass
             return 3
         c.pq(address, result)
+        try:
+            import os as _os
+            n2 = getattr(self, '_vm_map_ok_n', 0)
+            if n2 < 200:
+                self._vm_map_ok_n = n2 + 1
+                _os.write(2, ("LINOSX-DBG map_anonymous ok hint=%s out=%s size=%s\n" % (hex(hint), hex(result), hex(length))).encode())
+        except Exception:
+            pass
         return 0
 
     def api_mach_vm_map(self, task, address, size, mask, flags, name):
