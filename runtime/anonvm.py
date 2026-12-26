@@ -119,7 +119,10 @@ class Anonymous:
                     self.c.u.mem_unmap(q, PAGE)
                     del self.pages[q]
                 else:
-                    self.c.u.mem_protect(q, PAGE, p)
+                    try:
+                        self.c.u.mem_protect(q, PAGE, p)
+                    except Exception:
+                        pass
                     self.pages[q] = p
 
     def discard(self, keep, drop):
