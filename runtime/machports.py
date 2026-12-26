@@ -159,7 +159,18 @@ class Ports:
                 pass
             return 0
         except Exception as e2:
-            # Unmapped guard-page protect: region is already inaccessible; don't fail bmalloc init.
+            # Last resort: host mprotect directly (anonvm/native tracking mismatch).
+            try:
+                import ctypes, ctypes.util, os as _os
+                _libc = ctypes.CDLL(ctypes.util.find_library('c'))
+                _prot = {0: 0, 1: 1, 3: 3}.get(prot, 3)
+                rc = _libc.mprotect(ctypes.c_void_p(address), ctypes.c_size_t(rounded), ctypes.c_int(_prot))
+                if rc == 0:
+                    self._vm_protect_log_n = n + 1
+                    _os.write(2, ("LINOSX-DBG mach_vm_protect host-mprotect addr=%s size=%s prot=%s raw=%s avm_err=%r mem_err=%r\n" % (hex(address), hex(size), hex(new_protection), hex(raw), avm_err, str(e2))).encode())
+                    return 0
+            except Exception:
+                pass
             self._vm_protect_log_n = n + 1
             try:
                 import os as _os
