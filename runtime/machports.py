@@ -111,13 +111,31 @@ class Ports:
             return 16
         if not size or address % PAGE or size > 4 << 30:
             return 4
-        prot = int(new_protection) & 7
-        if prot not in (0, 1, 3):
-            prot = prot & 3
+        raw = int(new_protection) & 7
+        # bmalloc/libpas uses R/RW/NONE for guard pages and heap regions.
+        # Never grant execute; collapse write-only to RW.
+        if raw == 2:
+            prot = 3
+        elif raw & 4:
+            prot = raw & 3
+        else:
+            prot = raw
         rounded = (size + PAGE - 1) & -PAGE
         try:
             self.k.avm.change(address, address + rounded, prot)
             self.k.c.u.mem_protect(address, rounded, prot)
+            return 0
+        except Exception:
+            pass
+        # Fallback: region may be mapped outside anonvm tracking (e.g. image/memory-entry).
+        try:
+            self.k.c.u.mem_protect(address, rounded, prot)
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_protect fallback addr=%s size=%s prot=%s\n" % (hex(address), hex(size), hex(new_protection))).encode())
+            except Exception:
+                pass
+            return 0
         except Exception:
             try:
                 import os as _os
@@ -125,7 +143,6 @@ class Ports:
             except Exception:
                 pass
             return 4
-        return 0
 
     api_vm_protect = api_mach_vm_protect
 

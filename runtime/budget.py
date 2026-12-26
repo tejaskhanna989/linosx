@@ -68,6 +68,15 @@ class StartupCPU(CPU):
                                 self._dealloc_hooked = True
                         except Exception:
                             pass
+                    if not getattr(self, '_dealloc_fn_hooked', False):
+                        try:
+                            _b = bytes(self.u.mem_read(0x221a383b0, 4))
+                            if _b[:1] == b'\x55':
+                                self._dealloc_fn_orig = _b
+                                self.u.mem_write(0x221a383b0, b'\xcc\x0f\x90\x90')
+                                self._dealloc_fn_hooked = True
+                        except Exception:
+                            pass
                     self.reason = self.native_step()
                 except NativeError as e:
                     ip = self.r(IP)
@@ -119,6 +128,32 @@ class StartupCPU(CPU):
                                 continue
                             except Exception as _e:
                                 __import__("os").write(2, ("LINOSX-DBG dealloc-reporter-hook-error %r\n" % (_e,)).encode())
+                        # Hook deallocator function entry (0x1a383b0) to capture args/caller.
+                        if ip == 0x221a383b0 and not getattr(self, '_dealloc_fn_reported', False):
+                            try:
+                                _os2 = __import__("os")
+                                _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
+                                _sp = self.r(7)
+                                _stack = []
+                                for i in range(24):
+                                    try:
+                                        _stack.append(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")))
+                                    except Exception:
+                                        _stack.append("?")
+                                _rdi = self.r(5)
+                                _rdi_mem = ""
+                                try:
+                                    _rdi_mem = bytes(self.u.mem_read(_rdi, 0x80)).hex() if _rdi and _rdi < 0x800000000000 else "null"
+                                except Exception as _e:
+                                    _rdi_mem = "err:%s" % _e
+                                _os2.write(2, ("LINOSX-DBG dealloc-fn-entry regs=%r rdi_mem=%s stack=%s\n" % (_regs, _rdi_mem, ",".join(_stack))).encode())
+                                orig = getattr(self, '_dealloc_fn_orig', b'\x55\x48\x89\xe5')
+                                self.u.mem_write(ip, orig)
+                                self._dealloc_fn_reported = True
+                                self.w(IP, ip)
+                                continue
+                            except Exception as _e:
+                                __import__("os").write(2, ("LINOSX-DBG dealloc-fn-hook-error %r\n" % (_e,)).encode())
                         rec = self.counts.get("<softlink-trap-recovery>", 0)
                         ipkey = "<softtrap-ip:" + hex(ip) + ">"
                         iprec = self.counts.get(ipkey, 0)
