@@ -53,7 +53,7 @@ class Ports:
         from anonvm import PAGE, corridor, VMError
         if task != 1:
             return 16  # KERN_INVALID_TASK
-        if flags not in (0, 1) or not 0 < size <= 256 << 20:
+        if flags not in (0, 1) or not 0 < size <= 4 << 30:
             return 4  # KERN_INVALID_ARGUMENT
         self.k.c.check(address, 8, 2)
         hint = self.k.c.q(address)
@@ -86,7 +86,7 @@ class Ports:
         from anonvm import PAGE, VMError
         if task != 1:
             return 16
-        if not size or address % PAGE or size > 256 << 20:
+        if not size or address % PAGE or size > 4 << 30:
             return 4
         rounded = (size + PAGE - 1) & -PAGE
         if address in self.memory_maps:
@@ -110,7 +110,7 @@ class Ports:
         c = self.k.c
         align = mask + 1 if mask else PAGE
         if (
-            not 0 < size <= 256 << 20
+            not 0 < size <= 4 << 30
             or align & (align - 1)
             or align % PAGE
         ):
