@@ -287,7 +287,36 @@ class StartupCPU(CPU):
                                         _os2.write(2, ("LINOSX-DBG bm133f-in-reporter-err=%r\n" % (_e,)).encode())
                                 _si=self.r(4); _dx=self.r(3)
                                 if _si == 0 and _dx == 0:
-                                    _os2.write(2,b"LINOSX-DBG dealloc-reporter-return-null\n")
+                                    # unwind to 0x4f12a0's unlock+return path (0x2204f1344)
+                                    _target = None
+                                    _cur=_bp
+                                    for _d in range(16):
+                                        try:
+                                            _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                            if 0x2204f12a0 <= _rt < 0x2204f13b0:
+                                                _target = (_cur, _sv, _rt)
+                                                break
+                                            if _sv<=_cur or _sv==0: break
+                                            _cur=_sv
+                                        except Exception: break
+                                    if _target:
+                                        _fbp,_prev,_rt = _target
+                                        # restore callee-saved regs as 0x4f12a0 expects
+                                        try:
+                                            self.w(1, int.from_bytes(self.u.mem_read(_fbp-0x20,8),'little'))  # RBX
+                                            self.w(12,int.from_bytes(self.u.mem_read(_fbp-0x18,8),'little'))  # R12
+                                            self.w(14,int.from_bytes(self.u.mem_read(_fbp-0x10,8),'little'))  # R14
+                                            self.w(15,int.from_bytes(self.u.mem_read(_fbp-0x8,8),'little'))   # R15
+                                            self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))        # RBP
+                                        except Exception:
+                                            pass
+                                        self.w(7, _fbp - 0xA8)  # RSP
+                                        self.w(0, 0)
+                                        self.w(IP, 0x2204f1344)
+                                        _os2.write(2,b"LINOSX-DBG dealloc-reporter-unwind-null\n")
+                                        self._dealloc_reported = True
+                                        continue
+                                    _os2.write(2,b"LINOSX-DBG dealloc-reporter-null-no-frame\n")
                                     _ret = int.from_bytes(self.u.mem_read(_sp,8),'little')
                                     self.w(0,0); self.w(7,_sp+8); self.w(IP,_ret)
                                     self._dealloc_reported = True
@@ -319,12 +348,33 @@ class StartupCPU(CPU):
                                             _os2.write(2, ("LINOSX-DBG bm133f-in-deallocfn-bytes=%s\n" % bytes(_blk[0x3f:0x43]).hex()).encode())
                                     except Exception as _e:
                                         _os2.write(2, ("LINOSX-DBG bm133f-in-deallocfn-err=%r\n" % (_e,)).encode())
-                                # For the known NULL/NULL case, return to avoid secondary crash in reporter.
+                                # For the known NULL/NULL case, unwind to 0x4f12a0 unlock+return.
                                 _si=self.r(4); _dx=self.r(3)
                                 if _si == 0 and _dx == 0:
-                                    _os2.write(2,b"LINOSX-DBG deallocfn-return-null\n")
+                                    _target=None; _cur=self.r(6)
+                                    for _d in range(16):
+                                        try:
+                                            _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                            if 0x2204f12a0 <= _rt < 0x2204f13b0:
+                                                _target=(_cur,_sv,_rt); break
+                                            if _sv<=_cur or _sv==0: break
+                                            _cur=_sv
+                                        except Exception: break
+                                    if _target:
+                                        _fbp,_prev,_rt=_target
+                                        try:
+                                            self.w(1, int.from_bytes(self.u.mem_read(_fbp-0x20,8),'little'))
+                                            self.w(12,int.from_bytes(self.u.mem_read(_fbp-0x18,8),'little'))
+                                            self.w(14,int.from_bytes(self.u.mem_read(_fbp-0x10,8),'little'))
+                                            self.w(15,int.from_bytes(self.u.mem_read(_fbp-0x8,8),'little'))
+                                            self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))
+                                        except Exception: pass
+                                        self.w(7,_fbp-0xA8); self.w(0,0); self.w(IP,0x2204f1344)
+                                        _os2.write(2,b"LINOSX-DBG deallocfn-unwind-null\n")
+                                        continue
                                     _sp=self.r(7); _ret=int.from_bytes(self.u.mem_read(_sp,8),'little')
                                     self.w(0,0); self.w(7,_sp+8); self.w(IP,_ret)
+                                    _os2.write(2,b"LINOSX-DBG deallocfn-return-null\n")
                                     continue
                                 _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
                                 _sp = self.r(7)
