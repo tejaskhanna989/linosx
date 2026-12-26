@@ -82,12 +82,23 @@ class StartupCPU(CPU):
                         try:
                             # force patch (write both the target addr and aligned block)
                             self._bm133f_orig = b'\x45\x85\xe4\x75'
-                            self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90\x75')
+                            try: self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90\x75')
+                            except Exception: pass
                             # also patch via aligned read-modify-write
-                            _blk = bytearray(self.u.mem_read(0x2204f1300, 0x100))
-                            if _blk[0x3f:0x42] == b'\x45\x85\xe4':
-                                _blk[0x3f:0x42] = b'\xcc\x0f\x90'
-                                self.u.mem_write(0x2204f1300, bytes(_blk))
+                            try:
+                                _blk = bytearray(self.u.mem_read(0x2204f1300, 0x100))
+                                if _blk[0x3f:0x42] == b'\x45\x85\xe4':
+                                    _blk[0x3f:0x42] = b'\xcc\x0f\x90'
+                                    self.u.mem_write(0x2204f1300, bytes(_blk))
+                            except Exception: pass
+                            # patch loader process memory directly (MAP_PRIVATE)
+                            try:
+                                _pid = self.u.p.pid
+                                with open(f'/proc/{_pid}/mem','r+b') as _f:
+                                    _f.seek(0x2204f133f); _f.write(b'\xcc\x0f\x90\x75')
+                                __import__('os').write(2, b"LINOSX-DBG bm133f-patched-proc\n")
+                            except Exception as _e:
+                                __import__('os').write(2, ("LINOSX-DBG bm133f-proc-err=%r\n" % (_e,)).encode())
                             self._bm133f_hooked = True
                             __import__('os').write(2, b"LINOSX-DBG bm133f-force-installed\n")
                         except Exception as _e:
