@@ -287,6 +287,12 @@ class StartupCPU(CPU):
                                         _os2.write(2, ("LINOSX-DBG bm133f-in-reporter-err=%r\n" % (_e,)).encode())
                                 _si=self.r(4); _dx=self.r(3)
                                 if _si == 0 and _dx == 0:
+                                    # Patch guard into backing fd and restart worker so execution sees it.
+                                    try:
+                                        self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90\x75')
+                                        _os2.write(2,b"LINOSX-DBG bm133f-patched-fd\n")
+                                    except Exception as _e:
+                                        _os2.write(2, ("LINOSX-DBG bm133f-patch-fd-err=%r\n" % (_e,)).encode())
                                     # unwind to 0x4f12a0's unlock+return path (0x2204f1344)
                                     _target = None
                                     _cur=_bp
@@ -301,7 +307,6 @@ class StartupCPU(CPU):
                                         except Exception: break
                                     if _target:
                                         _fbp,_prev,_rt = _target
-                                        # restore callee-saved regs as 0x4f12a0 expects
                                         try:
                                             self.w(1, int.from_bytes(self.u.mem_read(_fbp-0x20,8),'little'))  # RBX
                                             self.w(12,int.from_bytes(self.u.mem_read(_fbp-0x18,8),'little'))  # R12
@@ -313,6 +318,11 @@ class StartupCPU(CPU):
                                         self.w(7, _fbp - 0xA8)  # RSP
                                         self.w(0, 0)
                                         self.w(IP, 0x2204f1344)
+                                        try:
+                                            self.u.drop()
+                                            _os2.write(2,b"LINOSX-DBG bm133f-drop-restart\n")
+                                        except Exception as _e:
+                                            _os2.write(2, ("LINOSX-DBG bm133f-drop-err=%r\n" % (_e,)).encode())
                                         _os2.write(2,b"LINOSX-DBG dealloc-reporter-unwind-null\n")
                                         self._dealloc_reported = True
                                         continue
@@ -363,6 +373,9 @@ class StartupCPU(CPU):
                                     if _target:
                                         _fbp,_prev,_rt=_target
                                         try:
+                                            self.u.mem_write(0x2204f133f, b'\xcc\x0f\x90\x75')
+                                        except Exception: pass
+                                        try:
                                             self.w(1, int.from_bytes(self.u.mem_read(_fbp-0x20,8),'little'))
                                             self.w(12,int.from_bytes(self.u.mem_read(_fbp-0x18,8),'little'))
                                             self.w(14,int.from_bytes(self.u.mem_read(_fbp-0x10,8),'little'))
@@ -370,6 +383,8 @@ class StartupCPU(CPU):
                                             self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))
                                         except Exception: pass
                                         self.w(7,_fbp-0xA8); self.w(0,0); self.w(IP,0x2204f1344)
+                                        try: self.u.drop()
+                                        except Exception: pass
                                         _os2.write(2,b"LINOSX-DBG deallocfn-unwind-null\n")
                                         continue
                                     _sp=self.r(7); _ret=int.from_bytes(self.u.mem_read(_sp,8),'little')
