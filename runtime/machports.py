@@ -146,18 +146,26 @@ class Ports:
                 self._vm_protect_log_n = n + 1
                 _log("ok")
             return 0
-        except Exception:
-            pass
+        except Exception as e1:
+            avm_err = str(e1)
         # Fallback: region may be mapped outside anonvm tracking (e.g. image/memory-entry).
         try:
             self.k.c.u.mem_protect(address, rounded, prot)
             self._vm_protect_log_n = n + 1
-            _log("fallback")
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_protect fallback addr=%s size=%s prot=%s raw=%s avm_err=%r\n" % (hex(address), hex(size), hex(new_protection), hex(raw), avm_err)).encode())
+            except Exception:
+                pass
             return 0
-        except Exception:
+        except Exception as e2:
             # Unmapped guard-page protect: region is already inaccessible; don't fail bmalloc init.
             self._vm_protect_log_n = n + 1
-            _log("unmapped-noop")
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_protect unmapped-noop addr=%s size=%s prot=%s raw=%s avm_err=%r mem_err=%r\n" % (hex(address), hex(size), hex(new_protection), hex(raw), avm_err, str(e2))).encode())
+            except Exception:
+                pass
             return 0
 
     api_vm_protect = api_mach_vm_protect
