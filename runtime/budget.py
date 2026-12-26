@@ -142,6 +142,9 @@ class StartupCPU(CPU):
                                 self._bm12a0_orig = _b
                                 self.u.mem_write(0x2204f12a0, b'\xcc\x0f\x90\x90')
                                 self._bm12a0_hooked = True
+                                if not getattr(self, '_bm12a0_install_logged', False):
+                                    self._bm12a0_install_logged = True
+                                    __import__('os').write(2, ("LINOSX-DBG bm12a0-installed orig=%s\n" % _b.hex()).encode())
                         except Exception:
                             pass
                     if not getattr(self, '_bmalloc_hooked', False) and getattr(self, '_bmalloc_rearm_blocks', 0) <= self.blocks:
@@ -225,6 +228,12 @@ class StartupCPU(CPU):
                                         _os2.write(2, ("LINOSX-DBG rep-code %s@%s:%s\n" % (_name, hex(_addr), _cb)).encode())
                                     except Exception:
                                         pass
+                                for _name,_slot in [('got_725d2e',0x31aa57f0),('got_725d34',0x31aa57f8)]:
+                                    try:
+                                        _v=int.from_bytes(self.u.mem_read(_slot,8),'little')
+                                        _os2.write(2, ("LINOSX-DBG got %s@%s=%s\n" % (_name,hex(_slot),hex(_v))).encode())
+                                    except Exception as _e:
+                                        _os2.write(2, ("LINOSX-DBG got %s err=%r\n" % (_name,_e)).encode())
                                 # restore original bytes and continue execution
                                 orig = getattr(self, '_dealloc_orig', b'\x55\x48')
                                 self.u.mem_write(ip, orig)
@@ -451,6 +460,21 @@ class StartupCPU(CPU):
                                 except Exception:
                                     pass
                             self._bm12a0_n = _n + 1
+                            # Evidence: WebKit destructor loop (e.g. 0x2316aa9c9) passes
+                            # element->+8 to dealloc without NULL check; strict libpas
+                            # dealloc (kind=1) reports "deallocation did fail at 0x0:(null)".
+                            # Treat NULL as no-op (same as free(NULL)) to avoid false crash.
+                            if _di == 0:
+                                try:
+                                    __import__('os').write(2, ("LINOSX-DBG bm12a0-null-noop n=%s si=%s dx=%s\n" % (_n,hex(_si),hex(_dx))).encode())
+                                except Exception:
+                                    pass
+                                _sp=self.r(7)
+                                _ret=int.from_bytes(self.u.mem_read(_sp,8),'little')
+                                self.w(0, 1)  # return true
+                                self.w(7, _sp+8)
+                                self.w(IP, _ret)
+                                continue
                             try:
                                 orig=getattr(self,'_bm12a0_orig',b'\x55\x48\x89\xe5')
                                 self.u.mem_write(ip, orig)
