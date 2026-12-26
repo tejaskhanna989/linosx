@@ -129,13 +129,14 @@ class StartupCPU(CPU):
                             except Exception as _e:
                                 __import__("os").write(2, ("LINOSX-DBG dealloc-reporter-hook-error %r\n" % (_e,)).encode())
                         # Hook deallocator function entry (0x1a383b0) to capture args/caller.
-                        if ip == 0x221a383b0 and not getattr(self, '_dealloc_fn_reported', False):
+                        if ip == 0x221a383b0 and getattr(self, '_dealloc_fn_report_count', 0) < 6:
                             try:
                                 _os2 = __import__("os")
                                 _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
                                 _sp = self.r(7)
+                                _bp = self.r(6)
                                 _stack = []
-                                for i in range(24):
+                                for i in range(64):
                                     try:
                                         _stack.append(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")))
                                     except Exception:
@@ -146,9 +147,24 @@ class StartupCPU(CPU):
                                     _rdi_mem = bytes(self.u.mem_read(_rdi, 0x80)).hex() if _rdi and _rdi < 0x800000000000 else "null"
                                 except Exception as _e:
                                     _rdi_mem = "err:%s" % _e
-                                _os2.write(2, ("LINOSX-DBG dealloc-fn-entry regs=%r rdi_mem=%s stack=%s\n" % (_regs, _rdi_mem, ",".join(_stack))).encode())
+                                # walk rbp chain
+                                _frames = []
+                                _cur = _bp
+                                for _d in range(8):
+                                    try:
+                                        _saved = int.from_bytes(self.u.mem_read(_cur, 8), "little")
+                                        _ret = int.from_bytes(self.u.mem_read(_cur + 8, 8), "little")
+                                        _frames.append((hex(_cur), hex(_ret)))
+                                        if _saved <= _cur or _saved == 0:
+                                            break
+                                        _cur = _saved
+                                    except Exception:
+                                        break
+                                _os2.write(2, ("LINOSX-DBG dealloc-fn-entry n=%s regs=%r rdi_mem=%s frames=%s stack=%s\n" % (getattr(self,'_dealloc_fn_report_count',0), _regs, _rdi_mem, _frames, ",".join(_stack))).encode())
                                 orig = getattr(self, '_dealloc_fn_orig', b'\x55\x48\x89\xe5')
                                 self.u.mem_write(ip, orig)
+                                self._dealloc_fn_report_count = getattr(self, '_dealloc_fn_report_count', 0) + 1
+                                # rearm: keep hook installed? no - we restored bytes. leave disarmed after 1st good capture.
                                 self._dealloc_fn_reported = True
                                 self.w(IP, ip)
                                 continue
