@@ -77,6 +77,15 @@ class StartupCPU(CPU):
                                 self._dealloc_fn_hooked = True
                         except Exception:
                             pass
+                    if not getattr(self, '_bmalloc_hooked', False) and getattr(self, '_bmalloc_rearm_blocks', 0) <= self.blocks:
+                        try:
+                            _b = bytes(self.u.mem_read(0x2204f1350, 4))
+                            if _b[:3] == b'\x55\x48\x89':
+                                self._bmalloc_orig = _b
+                                self.u.mem_write(0x2204f1350, b'\xcc\x0f\x90\x90')
+                                self._bmalloc_hooked = True
+                        except Exception:
+                            pass
                     self.reason = self.native_step()
                 except NativeError as e:
                     ip = self.r(IP)
@@ -189,6 +198,46 @@ class StartupCPU(CPU):
                                 continue
                             except Exception as _e:
                                 __import__("os").write(2, ("LINOSX-DBG dealloc-fn-hook-error %r\n" % (_e,)).encode())
+
+                        # Hook bmalloc/libpas dealloc (0x4f1350) - log NULL pointers and first calls.
+                        if ip == 0x2204f1350:
+                            _n = getattr(self, '_bmalloc_hook_n', 0)
+                            _di = self.r(5)
+                            _si = self.r(4)
+                            _interesting = (_di == 0) or (_n < 20)
+                            if _interesting and _n < 200:
+                                try:
+                                    _os2 = __import__("os")
+                                    _sp = self.r(7)
+                                    _bp = self.r(6)
+                                    _stack = []
+                                    for i in range(16):
+                                        try:
+                                            _stack.append(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")))
+                                        except Exception:
+                                            _stack.append("?")
+                                    _os2.write(2, ("LINOSX-DBG bmalloc-dealloc n=%s di=%s si=%s dx=%s bp=%s sp=%s stack=%s\n" % (_n, hex(_di), hex(_si), hex(self.r(3)), hex(_bp), hex(_sp), ",".join(_stack))).encode())
+                                except Exception:
+                                    pass
+                            self._bmalloc_hook_n = _n + 1
+                            # restore, emulate prologue (push rbp; mov rbp,rsp), rearm later
+                            try:
+                                orig = getattr(self, '_bmalloc_orig', b'\x55\x48\x89\xe5')
+                                self.u.mem_write(ip, orig)
+                                # emulate: push rbp; mov rbp,rsp
+                                _sp = self.r(7) - 8
+                                self.w(7, _sp)
+                                self.u.mem_write(_sp, int(self.r(6)).to_bytes(8, 'little'))
+                                self.w(6, _sp)
+                                self.w(IP, ip + 4)
+                                self._bmalloc_hooked = False
+                                self._bmalloc_rearm_blocks = self.blocks
+                                continue
+                            except Exception as _e:
+                                try:
+                                    __import__('os').write(2, ("LINOSX-DBG bmalloc-hook-error %r\n" % (_e,)).encode())
+                                except Exception:
+                                    pass
                         rec = self.counts.get("<softlink-trap-recovery>", 0)
                         ipkey = "<softtrap-ip:" + hex(ip) + ">"
                         iprec = self.counts.get(ipkey, 0)
