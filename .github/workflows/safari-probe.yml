@@ -123,7 +123,6 @@ jobs:
               if rep is not None:
                   import struct
                   callers = []
-                  # scan for e8 rel32
                   needle_call = b'\xe8'
                   start=0
                   while True:
@@ -138,6 +137,40 @@ jobs:
                   for ci,cpos in enumerate(callers[:10]):
                       chunk=b[max(0,cpos-0x100):cpos+0x200]
                       lines.append(f'caller{ci} pos={hex(cpos)} bytes={chunk.hex()}')
+              # search for the format string
+              sneedle = b'deallocation did fail at %p: %s'
+              spos = b.find(sneedle)
+              lines.append(f'dealloc_string_pos={hex(spos) if spos>=0 else spos}')
+              if spos >= 0:
+                  # find RIP-relative LEAs referencing this string (lea reg, [rip+disp32])
+                  # pattern: 48 8d 3d XX XX XX XX (lea rdi) or 48 8d 35 ... (rsi) etc
+                  refs = []
+                  for modrm in [0x3d,0x35,0x15,0x0d,0x05,0x3b,0x33,0x13,0x0b,0x03]:
+                      pat = bytes([0x48,0x8d,modrm])
+                      start=0
+                      while True:
+                          j=b.find(pat,start)
+                          if j<0 or j+7>len(b): break
+                          rel = struct.unpack_from('<i', b, j+3)[0]
+                          target = j+7+rel
+                          if target == spos:
+                              refs.append((j, modrm))
+                          start=j+1
+                  # also REX.R variants 4c 8d
+                  for modrm in [0x3d,0x35,0x15,0x0d,0x05,0x3b,0x33,0x13,0x0b,0x03,0x25,0x2d]:
+                      pat = bytes([0x4c,0x8d,modrm])
+                      start=0
+                      while True:
+                          j=b.find(pat,start)
+                          if j<0 or j+7>len(b): break
+                          rel = struct.unpack_from('<i', b, j+3)[0]
+                          target = j+7+rel
+                          if target == spos:
+                              refs.append((j, modrm))
+                  lines.append(f'string_refs={ [(hex(j),hex(m)) for j,m in refs[:20]] }')
+                  for ri,(rpos,m) in enumerate(refs[:10]):
+                      chunk=b[max(0,rpos-0x120):rpos+0x200]
+                      lines.append(f'sref{ri} pos={hex(rpos)} modrm={hex(m)} bytes={chunk.hex()}')
           else:
               lines.append('no JSC binary found')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
