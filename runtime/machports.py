@@ -57,6 +57,7 @@ class Ports:
             return 4  # KERN_INVALID_ARGUMENT
         self.k.c.check(address, 8, 2)
         hint = self.k.c.q(address)
+        orig_size = size
         size = (size + PAGE - 1) & -PAGE
         if flags == 0:
             if hint % PAGE or not corridor(hint, hint + size):
@@ -71,11 +72,12 @@ class Ports:
         except VMError:
             return 3
         self.k.c.pq(address, result)
-        if size >= 0x100000 or getattr(self, '_vm_alloc_log_n', 0) < 40:
-            self._vm_alloc_log_n = getattr(self, '_vm_alloc_log_n', 0) + 1
+        n = getattr(self, '_vm_alloc_log_n', 0)
+        if n < 200:
+            self._vm_alloc_log_n = n + 1
             try:
                 import os as _os
-                _os.write(2, ("LINOSX-DBG mach_vm_allocate task=%s hint=%s size=%s flags=%s result=0 out=%s\n" % (task, hex(hint), hex(size), hex(flags), hex(result))).encode())
+                _os.write(2, ("LINOSX-DBG mach_vm_allocate task=%s hint=%s size=%s flags=%s result=0 out=%s\n" % (task, hex(hint), hex(orig_size), hex(flags), hex(result))).encode())
             except Exception:
                 pass
         return 0
@@ -88,6 +90,14 @@ class Ports:
             return 16
         if not size or address % PAGE or size > 4 << 30:
             return 4
+        n = getattr(self, '_vm_dealloc_log_n', 0)
+        if n < 200:
+            self._vm_dealloc_log_n = n + 1
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_deallocate addr=%s size=%s\n" % (hex(address), hex(size))).encode())
+            except Exception:
+                pass
         rounded = (size + PAGE - 1) & -PAGE
         if address in self.memory_maps:
             length, protection = self.memory_maps[address]
@@ -121,28 +131,33 @@ class Ports:
         else:
             prot = raw
         rounded = (size + PAGE - 1) & -PAGE
+        n = getattr(self, '_vm_protect_log_n', 0)
+        def _log(kind):
+            if n < 300:
+                try:
+                    import os as _os
+                    _os.write(2, ("LINOSX-DBG mach_vm_protect %s addr=%s size=%s prot=%s raw=%s\n" % (kind, hex(address), hex(size), hex(new_protection), hex(raw))).encode())
+                except Exception:
+                    pass
         try:
             self.k.avm.change(address, address + rounded, prot)
             self.k.c.u.mem_protect(address, rounded, prot)
+            if n < 300:
+                self._vm_protect_log_n = n + 1
+                _log("ok")
             return 0
         except Exception:
             pass
         # Fallback: region may be mapped outside anonvm tracking (e.g. image/memory-entry).
         try:
             self.k.c.u.mem_protect(address, rounded, prot)
-            try:
-                import os as _os
-                _os.write(2, ("LINOSX-DBG mach_vm_protect fallback addr=%s size=%s prot=%s\n" % (hex(address), hex(size), hex(new_protection))).encode())
-            except Exception:
-                pass
+            self._vm_protect_log_n = n + 1
+            _log("fallback")
             return 0
         except Exception:
             # Unmapped guard-page protect: region is already inaccessible; don't fail bmalloc init.
-            try:
-                import os as _os
-                _os.write(2, ("LINOSX-DBG mach_vm_protect unmapped-noop addr=%s size=%s prot=%s\n" % (hex(address), hex(size), hex(new_protection))).encode())
-            except Exception:
-                pass
+            self._vm_protect_log_n = n + 1
+            _log("unmapped-noop")
             return 0
 
     api_vm_protect = api_mach_vm_protect
@@ -160,6 +175,14 @@ class Ports:
         length = (size + PAGE - 1) & -PAGE
         c.check(address, 8, 2)
         hint = c.q(address)
+        n = getattr(self, '_vm_map_log_n', 0)
+        if n < 200:
+            self._vm_map_log_n = n + 1
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG map_anonymous hint=%s size=%s mask=%s flags=%s\n" % (hex(hint), hex(size), hex(mask), hex(flags))).encode())
+            except Exception:
+                pass
         if flags & 1:  # VM_FLAGS_ANYWHERE
             try:
                 result = self.k.avm.place(0, length, align)
