@@ -86,6 +86,15 @@ class StartupCPU(CPU):
                                 self._bmalloc_hooked = True
                         except Exception:
                             pass
+                    if not getattr(self, '_rep6a0_hooked', False):
+                        try:
+                            _b = bytes(self.u.mem_read(0x2228696a0, 4))
+                            if _b[:2] == b'\x55\x48':
+                                self._rep6a0_orig = _b
+                                self.u.mem_write(0x2228696a0, b'\xcc\x0f\x90\x90')
+                                self._rep6a0_hooked = True
+                        except Exception:
+                            pass
                     self.reason = self.native_step()
                 except NativeError as e:
                     ip = self.r(IP)
@@ -199,6 +208,34 @@ class StartupCPU(CPU):
                             except Exception as _e:
                                 __import__("os").write(2, ("LINOSX-DBG dealloc-fn-hook-error %r\n" % (_e,)).encode())
 
+                        # Hook reporter variant 0x28696a0
+                        if ip == 0x2228696a0 and not getattr(self, '_rep6a0_reported', False):
+                            try:
+                                _os2 = __import__("os")
+                                _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
+                                _sp = self.r(7); _bp = self.r(6)
+                                _stack = []
+                                for i in range(32):
+                                    try: _stack.append(hex(int.from_bytes(self.u.mem_read(_sp+i*8,8),'little')))
+                                    except Exception: _stack.append('?')
+                                _frames=[]
+                                _cur=_bp
+                                for _d in range(8):
+                                    try:
+                                        _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                        _frames.append((hex(_cur),hex(_rt)))
+                                        if _sv<=_cur or _sv==0: break
+                                        _cur=_sv
+                                    except Exception: break
+                                _os2.write(2, ("LINOSX-DBG rep6a0-entry regs=%r frames=%s stack=%s\n" % (_regs,_frames,','.join(_stack))).encode())
+                                orig = getattr(self, '_rep6a0_orig', b'\x55\x48\x89\xe5')
+                                self.u.mem_write(ip, orig)
+                                self._rep6a0_reported = True
+                                self.w(IP, ip)
+                                continue
+                            except Exception as _e:
+                                __import__('os').write(2, ("LINOSX-DBG rep6a0-hook-error %r\n" % (_e,)).encode())
+
                         # Hook bmalloc/libpas dealloc (0x4f1350) - log NULL pointers and first calls.
                         if ip == 0x2204f1350:
                             _n = getattr(self, '_bmalloc_hook_n', 0)
@@ -211,12 +248,21 @@ class StartupCPU(CPU):
                                     _sp = self.r(7)
                                     _bp = self.r(6)
                                     _stack = []
-                                    for i in range(16):
+                                    for i in range(32):
                                         try:
                                             _stack.append(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")))
                                         except Exception:
                                             _stack.append("?")
-                                    _os2.write(2, ("LINOSX-DBG bmalloc-dealloc n=%s di=%s si=%s dx=%s bp=%s sp=%s stack=%s\n" % (_n, hex(_di), hex(_si), hex(self.r(3)), hex(_bp), hex(_sp), ",".join(_stack))).encode())
+                                    _frames=[]
+                                    _cur=_bp
+                                    for _d in range(10):
+                                        try:
+                                            _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                            _frames.append((hex(_cur),hex(_rt)))
+                                            if _sv<=_cur or _sv==0: break
+                                            _cur=_sv
+                                        except Exception: break
+                                    _os2.write(2, ("LINOSX-DBG bmalloc-dealloc n=%s di=%s si=%s dx=%s bp=%s sp=%s frames=%s stack=%s\n" % (_n, hex(_di), hex(_si), hex(self.r(3)), hex(_bp), hex(_sp), _frames, ",".join(_stack))).encode())
                                 except Exception:
                                     pass
                             self._bmalloc_hook_n = _n + 1
