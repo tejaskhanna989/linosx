@@ -225,6 +225,21 @@ jobs:
           for ci,cpos in enumerate(callers2[:15]):
               chunk=b[max(0,cpos-0x100):cpos+0x200]
               lines.append(f'drc{ci} pos={hex(cpos)} bytes={chunk.hex()}')
+          # find callers of 0x4f12a0 (dealloc entry that reports NULL)
+          target3 = 0x4f12a0
+          callers3=[]
+          start=0
+          while True:
+              j=b.find(b'\xe8',start)
+              if j<0 or j+5>len(b): break
+              rel=_st.unpack_from('<i',b,j+1)[0]
+              if j+5+rel == target3:
+                  callers3.append(j)
+              start=j+1
+          lines.append(f'dealloc_4f12a0_callers={ [hex(x) for x in callers3[:60]] }')
+          for ci,cpos in enumerate(callers3[:30]):
+              chunk=b[max(0,cpos-0x100):cpos+0x200]
+              lines.append(f'd3c{ci} pos={hex(cpos)} bytes={chunk.hex()}')
           out.write_text('\n'.join(lines)+'\n'); print('wrote',out)
           PY2
       - name: Summarize phase/stop
