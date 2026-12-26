@@ -138,7 +138,7 @@ class StartupCPU(CPU):
                     if not getattr(self, '_bm12a0_hooked', False) and getattr(self, '_bm12a0_rearm', 0) <= self.blocks:
                         try:
                             _b = bytes(self.u.mem_read(0x2204f12a0, 4))
-                            if len(_b) == 4:
+                            if _b[:4] == b'\x55\x48\x89\xe5':
                                 self._bm12a0_orig = _b
                                 self.u.mem_write(0x2204f12a0, b'\xcc\x0f\x90\x90')
                                 self._bm12a0_hooked = True
