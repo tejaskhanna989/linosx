@@ -242,6 +242,26 @@ class StartupCPU(CPU):
                                 if _sv<=_cur or _sv==0: break
                                 _cur=_sv
                             except Exception: break
+                        if not _target:
+                            # fallback: scan stack for return addr into 0x4f12a0..0x4f13b0
+                            try:
+                                for _i in range(256):
+                                    _v = int.from_bytes(self.u.mem_read(_sp + _i*8, 8), 'little')
+                                    _vo = _v & 0xFFFFFF
+                                    if 0x4F12A0 <= _vo < 0x4F13B0:
+                                        # found return address on stack; find frame by scanning rbp chain for matching
+                                        _os2.write(2, ("LINOSX-DBG dealloc-fault-scan hit=%s off=%s\n" % (hex(_v), hex(_i*8))).encode())
+                                        # use a fake frame based on common layout
+                                        _rt_base = _v - _vo
+                                        try: self.u.mem_write(_rt_base + 0x2B611F4, (0).to_bytes(4,'little'))
+                                        except Exception: pass
+                                        # best effort: just jump to epilogue with current regs
+                                        self.w(0,0); self.w(IP,_rt_base+0x4F1364)
+                                        try: self.u.drop()
+                                        except Exception: pass
+                                        _os2.write(2,b"LINOSX-DBG dealloc-fault-unwind-scan\n")
+                                        continue
+                            except Exception: pass
                         if _target:
                             _fbp,_prev,_rt=_target
                             try:
