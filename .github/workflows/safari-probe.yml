@@ -125,7 +125,7 @@ jobs:
               lines.append(f'dealloc_string_pos={hex(spos) if spos>=0 else spos}')
               if spos >= 0:
                   refs = []
-                  pat = b'H='  # lea rdi,[rip+disp32]
+                  pat = b'\x48\x8d\x3d'  # lea rdi,[rip+disp32]
                   start=0
                   while True:
                       j=b.find(pat,start)
