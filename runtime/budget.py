@@ -77,6 +77,15 @@ class StartupCPU(CPU):
                                 self._dealloc_fn_hooked = True
                         except Exception:
                             pass
+                    if not getattr(self, '_wk207_hooked', False):
+                        try:
+                            _b = bytes(self.u.mem_read(0x2300206e4, 4))
+                            if _b[:3] == b'\x55\x48\x89':
+                                self._wk207_orig = _b
+                                self.u.mem_write(0x2300206e4, b'\xcc\x0f\x90\x90')
+                                self._wk207_hooked = True
+                        except Exception:
+                            pass
                     if not getattr(self, '_bmalloc_hooked', False) and getattr(self, '_bmalloc_rearm_blocks', 0) <= self.blocks:
                         try:
                             _b = bytes(self.u.mem_read(0x2204f1350, 4))
@@ -256,6 +265,26 @@ class StartupCPU(CPU):
                                 continue
                             except Exception as _e:
                                 __import__('os').write(2, ("LINOSX-DBG rep6a0-hook-error %r\n" % (_e,)).encode())
+
+                        # Hook WebKit destructor 0x2300206e4
+                        if ip == 0x2300206e4:
+                            _n = getattr(self, '_wk207_n', 0)
+                            if _n < 30:
+                                try:
+                                    _os2=__import__('os')
+                                    _sp=self.r(7); _di=self.r(5); _bx_bytes=''
+                                    try:
+                                        if _di: _bx_bytes=bytes(self.u.mem_read(_di,0x20)).hex()
+                                    except Exception: pass
+                                    _os2.write(2, ("LINOSX-DBG wk207 n=%s di=%s obj=%s sp=%s\n" % (_n,hex(_di),_bx_bytes,hex(_sp))).encode())
+                                except Exception: pass
+                            self._wk207_n = _n + 1
+                            try:
+                                orig=getattr(self,'_wk207_orig',b'\x55\x48\x89\xe5')
+                                self.u.mem_write(ip, orig)
+                                _sp=self.r(7)-8; self.w(7,_sp); self.u.mem_write(_sp,int(self.r(6)).to_bytes(8,'little')); self.w(6,_sp); self.w(IP,ip+4)
+                                self._wk207_hooked=False; continue
+                            except Exception: pass
 
                         # Hook bmalloc/libpas dealloc (0x4f1350) - log NULL pointers and first calls.
                         if ip == 0x2204f1350:
