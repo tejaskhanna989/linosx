@@ -114,9 +114,18 @@ class StartupCPU(CPU):
                                 self.u.mem_write(0x22869700, b'\xcc\x0f\x90\x90')
                                 self._pas697_hooked = True
                                 __import__('os').write(2, ("LINOSX-DBG pas697-installed orig=%s\n" % _b.hex()).encode())
-                        except Exception as _e:
-                            try: __import__('os').write(2, ("LINOSX-DBG pas697-install-err %r\n" % (_e,)).encode())
-                            except Exception: pass
+                        except Exception:
+                            pass
+                    if not getattr(self, '_call697_hooked', False):
+                        try:
+                            _b = bytes(self.u.mem_read(0x2204f139b, 5))
+                            if _b == b'\xe8\x60\x83\x37\x02':
+                                self._call697_orig = _b
+                                self.u.mem_write(0x2204f139b, b'\xcc\x0f\x90\x90\x90')
+                                self._call697_hooked = True
+                                __import__('os').write(2, b"LINOSX-DBG call697-installed\n")
+                        except Exception:
+                            pass
                     if not getattr(self, '_bm13b0_hooked', False):
                         try:
                             _b = bytes(self.u.mem_read(0x2204f13b0, 4))
@@ -325,6 +334,47 @@ class StartupCPU(CPU):
                                 _sp=self.r(7)-8; self.w(7,_sp); self.u.mem_write(_sp,int(self.r(6)).to_bytes(8,'little')); self.w(6,_sp); self.w(IP,ip+4)
                                 self._wk207_hooked=False; continue
                             except Exception: pass
+
+                        # Hook call site at 0x4f139b that calls 0x22869700 (NULL dealloc path)
+                        if ip == 0x2204f139b:
+                            _n = getattr(self, '_call697_n', 0)
+                            if _n < 60:
+                                try:
+                                    _os2=__import__('os')
+                                    _sp=self.r(7); _bp=self.r(6)
+                                    _regs={n:hex(self.r(i)) for n,i in [('DI',5),('SI',4),('DX',3),('CX',2),('R8',8),('R9',9),('BX',1),('R12',12),('R13',13),('R14',14),('R15',15)]}
+                                    _stack=[]
+                                    for i in range(48):
+                                        try: _stack.append(hex(int.from_bytes(self.u.mem_read(_sp+i*8,8),'little')))
+                                        except Exception: _stack.append('?')
+                                    _frames=[]
+                                    _cur=_bp
+                                    for _d in range(16):
+                                        try:
+                                            _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                            _frames.append((hex(_cur),hex(_rt)))
+                                            if _sv<=_cur or _sv==0: break
+                                            _cur=_sv
+                                        except Exception: break
+                                    def _cstr(a):
+                                        try:
+                                            b=bytes(self.u.mem_read(a,200)); b=b.split(b'\x00',1)[0]; return b[:180].decode('utf-8','replace')
+                                        except Exception: return None
+                                    _os2.write(2, ("LINOSX-DBG call697 n=%s regs=%r di_str=%r si_ptr=%s frames=%s stack=%s\n" % (_n,_regs,_cstr(self.r(5)),hex(self.r(4)),_frames,','.join(_stack))).encode())
+                                except Exception as _e:
+                                    try: __import__('os').write(2,("LINOSX-DBG call697-hook-error %r\n"%(_e,)).encode())
+                                    except Exception: pass
+                            self._call697_n = _n + 1
+                            # emulate: call 0x22869700 (push retaddr; jmp target)
+                            try:
+                                _sp=self.r(7)-8
+                                self.w(7,_sp)
+                                self.u.mem_write(_sp, (ip+5).to_bytes(8,'little'))
+                                self.w(IP, 0x22869700)
+                                continue
+                            except Exception as _e:
+                                try: __import__('os').write(2,("LINOSX-DBG call697-continue-error %r\n"%(_e,)).encode())
+                                except Exception: pass
 
                         # Hook pas_deallocation_did_fail-like (JSC 0x869700)
                         if ip == 0x22869700:
