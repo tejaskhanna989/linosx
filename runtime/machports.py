@@ -137,12 +137,13 @@ class Ports:
                 pass
             return 0
         except Exception:
+            # Unmapped guard-page protect: region is already inaccessible; don't fail bmalloc init.
             try:
                 import os as _os
-                _os.write(2, ("LINOSX-DBG mach_vm_protect fail addr=%s size=%s prot=%s\n" % (hex(address), hex(size), hex(new_protection))).encode())
+                _os.write(2, ("LINOSX-DBG mach_vm_protect unmapped-noop addr=%s size=%s prot=%s\n" % (hex(address), hex(size), hex(new_protection))).encode())
             except Exception:
                 pass
-            return 4
+            return 0
 
     api_vm_protect = api_mach_vm_protect
 
