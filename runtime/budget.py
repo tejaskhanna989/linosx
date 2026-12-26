@@ -236,7 +236,8 @@ class StartupCPU(CPU):
                         for _d in range(16):
                             try:
                                 _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
-                                if 0x4F12A0 <= (_rt - _jsc_base) < 0x4F13B0:
+                                _rt_off = _rt & 0xFFFFFF
+                                if 0x4F12A0 <= _rt_off < 0x4F13B0:
                                     _target=(_cur,_sv,_rt); break
                                 if _sv<=_cur or _sv==0: break
                                 _cur=_sv
@@ -250,12 +251,10 @@ class StartupCPU(CPU):
                                 self.w(15,int.from_bytes(self.u.mem_read(_fbp-0x8,8),'little'))
                                 self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))
                             except Exception: pass
-                            try: self.u.mem_write(_jsc_base + 0x22B611F4 - 0x220000000 + 0x220000000, (0).to_bytes(4,'little'))
+                            _rt_base = _rt - (_rt & 0xFFFFFF)
+                            try: self.u.mem_write(_rt_base + 0x2B611F4, (0).to_bytes(4,'little'))
                             except Exception: pass
-                            # also try to release lock at known offset 0x2b611f4
-                            try: self.u.mem_write(_jsc_base + 0x2B611F4, (0).to_bytes(4,'little'))
-                            except Exception: pass
-                            self.w(7,_fbp-0x20); self.w(0,0); self.w(IP,_jsc_base+0x4F1364)
+                            self.w(7,_fbp-0x20); self.w(0,0); self.w(IP,_rt_base+0x4F1364)
                             try: self.u.drop()
                             except Exception: pass
                             _os2.write(2,b"LINOSX-DBG dealloc-fault-unwind\n")
