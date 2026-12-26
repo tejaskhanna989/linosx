@@ -276,7 +276,7 @@ class StartupCPU(CPU):
                                     except Exception:
                                         pass
                                 # also dump around known stack code addrs
-                                for _name,_addr in [('c8adec',0x220c8adec),('c8b15a',0x220c8b15a),('4f1200',0x2204f1200),('4f1280',0x2204f1280),('4f1300',0x2204f1300),('4f1340',0x2204f1340),('wk206bf',0x2300206bf),('wk16aa9c9',0x2316aa9c9),('wk2ec9f8',0x2302ec9f8),('wkf203b2',0x230f203b2),('wkf21864',0x230f21864),('wkf21f42',0x230f21f42),('wk020718',0x230020718),('rep6b5',0x2228696b5),('rep620',0x222869620),('rep6a0',0x2228696a0),('rep500',0x222869500)]:
+                                for _name,_addr in [('c8adec',0x220c8adec),('c8b15a',0x220c8b15a),('4f1200',0x2204f1200),('4f1280',0x2204f1280),('4f1300',0x2204f1300),('4f1340',0x2204f1340),('wk206bf',0x2300206bf),('wk16aa9c9',0x2316aa9c9),('wk2ec9f8',0x2302ec9f8),('wkf203b2',0x230f203b2),('wkf21864',0x230f21864),('wkf21f42',0x230f21f42),('wk020718',0x230020718),('wk725d2e',0x231725d2e),('wk725d34',0x231725d34),('wk7275f4',0x2317275f4),('rep6b5',0x2228696b5),('rep620',0x222869620),('rep6a0',0x2228696a0),('rep500',0x222869500)]:
                                     try:
                                         _cb = bytes(self.u.mem_read(_addr - 0x60, 0x100)).hex()
                                         _code.append("%s@%s:%s" % (_name, hex(_addr), _cb))
