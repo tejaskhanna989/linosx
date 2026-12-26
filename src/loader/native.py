@@ -178,11 +178,8 @@ class Space:
         if a <= patch_addr and patch_addr + 4 <= a + len(b):
             off = patch_addr - a
             orig = b[off:off+4]
-            if orig[:3] == b'\x45\x85\xe4':
-                b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
-                import os as _os; _os.write(2, ("LINOSX-DBG native-patched-bm133f at=%s orig=%s\n" % (hex(patch_addr), orig.hex())).encode())
-            else:
-                import os as _os; _os.write(2, ("LINOSX-DBG native-bm133f-mismatch at=%s orig=%s\n" % (hex(patch_addr), orig.hex())).encode())
+            b = b[:off] + b'\xcc\x0f\x90' + b[off+3:off+4] + b[off+4:]
+            import os as _os; _os.write(2, ("LINOSX-DBG native-patched-bm133f at=%s orig=%s\n" % (hex(patch_addr), orig.hex())).encode())
         i = 0
         v = memoryview(b)
         for fd, off, l in self.chunks(a, len(b)):
