@@ -148,6 +148,36 @@ class Ports:
             return 0
         except Exception as e1:
             avm_err = str(e1)
+        # Fallback: protect via anonvm leases directly (avoid native tracking mismatch).
+        try:
+            import host_vm as _host_vm
+            end = address + rounded
+            did = False
+            for s, t, v, h, nr in list(self.k.avm.leases):
+                lo, hi = max(address, s), min(end, t)
+                if lo >= hi:
+                    continue
+                _host_vm.protect(h + (lo - s), hi - lo, prot)
+                did = True
+            if did:
+                # best-effort tracking update
+                try:
+                    self.k.avm.page_change(address, end, prot)
+                except Exception:
+                    pass
+                self._vm_protect_log_n = n + 1
+                try:
+                    import os as _os
+                    _os.write(2, ("LINOSX-DBG mach_vm_protect lease-fallback addr=%s size=%s prot=%s raw=%s avm_err=%r\n" % (hex(address), hex(size), hex(new_protection), hex(raw), avm_err)).encode())
+                except Exception:
+                    pass
+                return 0
+        except Exception as elease:
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_protect lease-fallback-fail addr=%s size=%s err=%r\n" % (hex(address), hex(size), str(elease))).encode())
+            except Exception:
+                pass
         # Fallback: region may be mapped outside anonvm tracking (e.g. image/memory-entry).
         try:
             self.k.c.u.mem_protect(address, rounded, prot)
