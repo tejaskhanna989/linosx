@@ -604,15 +604,16 @@ class StartupCPU(CPU):
                                 try: __import__('os').write(2, ("LINOSX-DBG bm133f-null-noop r12(kind)=%s r14(ptr)=%s rdi=%s\n" % (hex(_r12),hex(_r14),hex(self.r(5)))).encode())
                                 except Exception: pass
                                 self.w(12, 0)
-                            try:
-                                orig=getattr(self,'_bm133f_orig',b'\x45\x85\xe4\x75')
-                                self.u.mem_write(ip, orig)
-                                self._bm133f_hooked = False
-                                self._bm133f_rearm = self.blocks + 200
-                                self.w(IP, ip)
+                                # fall through path: test r12d,r12d (ZF=1) then jne not taken => 0x4f1344
+                                self.w(IP, 0x2204f1344)
                                 continue
-                            except Exception:
-                                pass
+                            # non-null: emulate original test+jump by restoring? no - keep int3 and emulate
+                            # test r12d,r12d sets ZF based on r12; jne taken if ZF==0
+                            if _r12 == 0:
+                                self.w(IP, 0x2204f1344)
+                            else:
+                                self.w(IP, 0x2204f138b)
+                            continue
 
                         # Hook dealloc entry 0x4f12a0 (logs NULL ptr deallocs)
                         if ip == 0x2204f12a0:
