@@ -135,9 +135,18 @@ class StartupCPU(CPU):
                             try:
                                 _os2 = __import__("os")
                                 _regs = {n: hex(self.r(i)) for n, i in [("DI",5),("SI",4),("DX",3),("CX",2),("R8",8),("R9",9),("R10",10),("R11",11),("R12",12),("R13",13),("R14",14),("R15",15),("BX",1),("BP",6),("SP",7)]}
-                                _sp = self.r(7)
-                                _stack = ",".join(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")) for i in range(16))
-                                _os2.write(2, ("LINOSX-DBG dealloc-reporter-entry regs=%r stack=%s\n" % (_regs, _stack)).encode())
+                                _sp = self.r(7); _bp = self.r(6)
+                                _stack = ",".join(hex(int.from_bytes(self.u.mem_read(_sp + i*8, 8), "little")) for i in range(32))
+                                _frames=[]
+                                _cur=_bp
+                                for _d in range(10):
+                                    try:
+                                        _sv=int.from_bytes(self.u.mem_read(_cur,8),'little'); _rt=int.from_bytes(self.u.mem_read(_cur+8,8),'little')
+                                        _frames.append((hex(_cur),hex(_rt)))
+                                        if _sv<=_cur or _sv==0: break
+                                        _cur=_sv
+                                    except Exception: break
+                                _os2.write(2, ("LINOSX-DBG dealloc-reporter-entry regs=%r frames=%s stack=%s\n" % (_regs, _frames, _stack)).encode())
                                 # restore original bytes and continue execution
                                 orig = getattr(self, '_dealloc_orig', b'\x55\x48')
                                 self.u.mem_write(ip, orig)
