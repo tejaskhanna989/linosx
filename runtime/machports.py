@@ -105,6 +105,30 @@ class Ports:
 
     api_vm_deallocate = api_mach_vm_deallocate
 
+    def api_mach_vm_protect(self, task, address, size, set_maximum, new_protection, *_):
+        from anonvm import PAGE, VMError
+        if task != 1:
+            return 16
+        if not size or address % PAGE or size > 4 << 30:
+            return 4
+        prot = int(new_protection) & 7
+        if prot not in (0, 1, 3):
+            prot = prot & 3
+        rounded = (size + PAGE - 1) & -PAGE
+        try:
+            self.k.avm.change(address, address + rounded, prot)
+            self.k.c.u.mem_protect(address, rounded, prot)
+        except Exception:
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG mach_vm_protect fail addr=%s size=%s prot=%s\n" % (hex(address), hex(size), hex(new_protection))).encode())
+            except Exception:
+                pass
+            return 4
+        return 0
+
+    api_vm_protect = api_mach_vm_protect
+
     def map_anonymous(self, address, size, mask, flags):
         from anonvm import PAGE, corridor, VMError
         c = self.k.c
