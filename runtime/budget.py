@@ -245,22 +245,34 @@ class StartupCPU(CPU):
                         if not _target:
                             # fallback: scan stack for return addr into 0x4f12a0..0x4f13b0
                             _scan_hit = None
+                            _scan_i = None
                             try:
                                 for _i in range(256):
                                     _v = int.from_bytes(self.u.mem_read(_sp + _i*8, 8), 'little')
                                     _vo = _v & 0xFFFFFF
                                     if 0x4F12A0 <= _vo < 0x4F13B0:
                                         _scan_hit = _v
+                                        _scan_i = _i
                                         _os2.write(2, ("LINOSX-DBG dealloc-fault-scan hit=%s off=%s\n" % (hex(_v), hex(_i*8))).encode())
                                         break
                             except Exception:
                                 pass
-                            if _scan_hit:
+                            if _scan_hit is not None and _scan_i is not None:
                                 _vo = _scan_hit & 0xFFFFFF
                                 _rt_base = _scan_hit - _vo
+                                _fbp = _sp + _scan_i*8 - 8
+                                try:
+                                    self.w(1, int.from_bytes(self.u.mem_read(_fbp-0x20,8),'little'))
+                                    self.w(12,int.from_bytes(self.u.mem_read(_fbp-0x18,8),'little'))
+                                    self.w(14,int.from_bytes(self.u.mem_read(_fbp-0x10,8),'little'))
+                                    self.w(15,int.from_bytes(self.u.mem_read(_fbp-0x8,8),'little'))
+                                    self.w(6, int.from_bytes(self.u.mem_read(_fbp,8),'little'))
+                                except Exception:
+                                    pass
                                 try: self.u.mem_write(_rt_base + 0x2B611F4, (0).to_bytes(4,'little'))
                                 except Exception: pass
-                                self.w(0,0); self.w(IP,_rt_base+0x4F1364)
+                                self.w(1, 0)  # rbx/eax return = 0 (not found)
+                                self.w(7,_fbp-0x20); self.w(0,0); self.w(IP,_rt_base+0x4F1364)
                                 try: self.u.drop()
                                 except Exception: pass
                                 _os2.write(2,b"LINOSX-DBG dealloc-fault-unwind-scan\n")
