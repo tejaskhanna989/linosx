@@ -1064,6 +1064,21 @@ class Cocoa:
     def o__sel_getName(self, s, *_):
         return s
 
+    def _nsclass_from_string(self, p):
+        if not p:
+            return 0
+        name = self.text(p)
+        r = self.names.get(name, 0)
+        if not r and name:
+            try:
+                parent = "NSObject" if "NSObject" in self.names else None
+                if parent is not None and name not in self.names:
+                    self.define(name, parent, 8)
+                r = self.names.get(name, 0)
+            except Exception:
+                r = 0
+        return r
+
     def _ensure_stub_bundle(self):
         b = getattr(self, '_stub_main_bundle', 0)
         if b:
