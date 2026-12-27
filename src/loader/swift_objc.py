@@ -107,6 +107,10 @@ class SwiftObjC:
         k.functions[flib, "_$s10Foundation3URLV19_bridgeToObjectiveCSo5NSURLCyF"] = self._bridge_url_to_nsurl
         k.functions[flib, "_$s10Foundation3URLV25deletingLastPathComponentACyF"] = self._url_delete_last
         k.functions[flib, "_$s10Foundation3URLV22appendingPathComponentyACSSF"] = self._url_append_path
+        # IconComposerFoundation: force compatible rendering check true.
+        icflib = "@rpath/IconComposerFoundation.framework/Versions/A/IconComposerFoundation"
+        k.functions[icflib, "_$s22IconComposerFoundation9KitLoaderV022isCompatibleWithSystemA9RenderingSbvgZ"] = lambda *args: 1
+        k.functions[icflib, "_$s22IconComposerFoundation9KitLoaderV4loadyyFZ"] = lambda *args: 0
 
     def _decode_swift_string(self, a, b):
         # tagged constant/bridged pointer: high bit of b set
