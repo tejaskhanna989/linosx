@@ -1057,7 +1057,18 @@ class Cocoa:
     def o__objc_getClass(self, p, *_):
         if self.swift.opaque.absent(p):
             return 0
-        return self.names.get(self.c.string(p, 512), 0)
+        name = self.c.string(p, 512)
+        r = self.names.get(name, 0)
+        if not r and name and name.startswith(("NS", "__NS", "_NS", "CF", "CA", "UI", "IC")):
+            try:
+                parent = "NSObject" if "NSObject" in self.names else None
+                if parent is not None or name == "NSObject":
+                    if name not in self.names:
+                        self.define(name, parent, 8)
+                    r = self.names.get(name, 0)
+            except Exception:
+                r = 0
+        return r
 
     o__objc_lookUpClass = o__objc_getClass
 
