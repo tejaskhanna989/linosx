@@ -1077,6 +1077,11 @@ class Cocoa:
                 r = self.names.get(name, 0)
             except Exception:
                 r = 0
+        try:
+            import os as _os
+            _os.write(2, ("LINOSX-DBG NSClassFromString name=%r found=%s\n" % (name, bool(r))).encode())
+        except Exception:
+            pass
         return r
 
     def _ensure_stub_bundle(self):
