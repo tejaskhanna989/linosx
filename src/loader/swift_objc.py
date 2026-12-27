@@ -90,6 +90,12 @@ class SwiftObjC:
                 self.opaque.protocol_type
             )
             k.functions[lib, "_swift_getObjCClassMetadata"] = self.metadata
+            k.functions[lib, "_swift_dynamicCastMetatype"] = lambda a,b=None,*_: a
+            k.functions[lib, "_swift_dynamicCastObjCClass"] = lambda a,b=None,*_: a
+            k.functions[lib, "_swift_dynamicCast"] = lambda *args: 1
+            k.functions[lib, "_swift_dynamicCastClass"] = lambda a,b=None,*_: a
+            k.functions[lib, "_swift_getObjectType"] = lambda a,*_: self.o.c.q(a) if a else 0
+            k.functions[lib, "_swift_conformsToProtocol"] = lambda *args: 0
         # Foundation Swift bridging (Icon Composer)
         k = o.g.abi
         flib = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
