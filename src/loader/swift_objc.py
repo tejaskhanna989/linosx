@@ -42,6 +42,12 @@ class SwiftObjC:
         self.gets = 0
         self.once_pending = set()
         self.onces = 0
+        # Swift 5 metadata / conformance registry (read-only ABI parsing).
+        try:
+            from swift_proto import ConformanceRegistry
+            self.conformances = ConformanceRegistry()
+        except Exception:
+            self.conformances = None
         # SwiftObject is a separate ObjC root class, not a typedef for NSObject.
         # The static Swift heap header on LP64 is two machine words.
         o.define(ROOT, None, 16)
@@ -201,6 +207,30 @@ class SwiftObjC:
         # no-op return self
         self.o.c.w(DX, b)
         return a
+
+    def register_swift_metadata(self, name, data):
+        reg = getattr(self, 'conformances', None)
+        if reg is None or not data:
+            return None
+        try:
+            return reg.register_image(name, data)
+        except Exception:
+            return None
+
+    def lookup_conformance(self, type_name=None, protocol_name=None):
+        reg = getattr(self, 'conformances', None)
+        if reg is None:
+            return []
+        return reg.lookup(type_name=type_name, protocol_name=protocol_name)
+
+    def resolve_witness_dispatch(self, data, wt_off, index, *args):
+        # Genuine dispatch: resolve witness table entry and invoke through ABI.
+        from swift_proto import witness_table_entry
+        fn = witness_table_entry(data, wt_off, index)
+        if not fn:
+            return 0, None
+        res = self.o.g.abi._invoke(fn, *args)
+        return fn, res
 
     def slow_alloc(self, n, mask, *_):
         need(

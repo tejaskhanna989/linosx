@@ -51,6 +51,18 @@ jobs:
             echo "APP=$APP" >> "$LOGDIR/stage.txt"
             find "$APP" -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/staged.sha256"
 
+            # Real Swift ABI metadata tests (Icon Composer binaries)
+            export ICON_COMPOSER_METADATA_DIR="$APP/Contents"
+            export REQUIRE_ICON_METADATA=1
+            python3 /tmp/linosx-ic-src/tests/test_swift_proto.py > "$LOGDIR/swift-proto-tests.txt" 2>&1
+            st=$?
+            echo "swift_proto_tests exit: $st" >> "$LOGDIR/swift-proto-tests.txt"
+            if [ $st -ne 0 ]; then
+              echo "swift_proto_tests FAILED" >&2
+              tail -40 "$LOGDIR/swift-proto-tests.txt" >&2 || :
+              exit $st
+            fi
+
             export HOME=/tmp/linosx-ic-run/home XDG_RUNTIME_DIR=/tmp/linosx-ic-run/runtime LINOSX_BIN=/tmp/linosx-ic-install/bin LINOSX_GUEST_VERSION=26.4 LINOSX_OUT="$LOGDIR" DISPLAY=:95
             mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
             Xvfb :95 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
