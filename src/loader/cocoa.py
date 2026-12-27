@@ -827,30 +827,14 @@ class Cocoa:
         self.g.trace.selector(s)
         sel = self.sel(s, sel)
         c.w(DX if stret else SI, sel)
-        # Coherent NSBundle/resource shims for Icon Composer bundle load path.
-        if not supermode and not fpret:
-            if s == 'bundleForClass:':
-                return self._ensure_stub_bundle() or nil()
-            if s in ('mainBundle',):
-                if p in self.classes or p in self.metas:
-                    return self._ensure_stub_bundle() or nil()
-            if s == 'bundleURL':
-                u = self._stub_bundle_url()
-                if u:
-                    return u
-            if s == 'loadAndReturnError:':
-                if args and args[0]:
-                    try: c.pq(args[0], 0)
-                    except Exception: pass
-                return 1
-            if s == 'bundlePath':
-                path = getattr(self.g, 'bundle_path', None) or getattr(getattr(self.g,'app',None),'path',None)
-                if path:
-                    return self.string(str(path))
-            if s == 'resourceURLForName:subdirectory:':
-                u = self._stub_bundle_url()
-                if u:
-                    return u
+        # Minimal NSBundle shim: only loadAndReturnError: (Icon Composer blocker).
+        if not supermode and not fpret and s == 'loadAndReturnError:':
+            if args and args[0]:
+                try:
+                    c.pq(args[0], 0)
+                except Exception:
+                    pass
+            return 1
         start = None
         if supermode:
             p, base = struct.unpack("<QQ", c.rd(p, 16))
