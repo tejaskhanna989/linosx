@@ -827,6 +827,30 @@ class Cocoa:
         self.g.trace.selector(s)
         sel = self.sel(s, sel)
         c.w(DX if stret else SI, sel)
+        # Coherent NSBundle/resource shims for Icon Composer bundle load path.
+        if not supermode and not fpret:
+            if s == 'bundleForClass:':
+                return self._ensure_stub_bundle() or nil()
+            if s in ('mainBundle',):
+                if p in self.classes or p in self.metas:
+                    return self._ensure_stub_bundle() or nil()
+            if s == 'bundleURL':
+                u = self._stub_bundle_url()
+                if u:
+                    return u
+            if s == 'loadAndReturnError:':
+                if args and args[0]:
+                    try: c.pq(args[0], 0)
+                    except Exception: pass
+                return 1
+            if s == 'bundlePath':
+                path = getattr(self.g, 'bundle_path', None) or getattr(getattr(self.g,'app',None),'path',None)
+                if path:
+                    return self.string(str(path))
+            if s == 'resourceURLForName:subdirectory:':
+                u = self._stub_bundle_url()
+                if u:
+                    return u
         start = None
         if supermode:
             p, base = struct.unpack("<QQ", c.rd(p, 16))
@@ -1053,6 +1077,38 @@ class Cocoa:
 
     def o__sel_getName(self, s, *_):
         return s
+
+    def _ensure_stub_bundle(self):
+        b = getattr(self, '_stub_main_bundle', 0)
+        if b:
+            return b
+        cls = self.names.get('NSBundle') or self.names.get('NSObject')
+        if not cls:
+            return 0
+        b = self.create(cls, immortal=True)
+        self._stub_main_bundle = b
+        # set a bundle path ivar-ish marker
+        self._stub_bundle_path = getattr(self, '_stub_bundle_path', None)
+        return b
+
+    def _stub_bundle_url(self):
+        u = getattr(self, '_stub_bundle_nsurl', 0)
+        if u:
+            return u
+        # try to create NSURL from file path
+        path = getattr(self.g, 'bundle_path', None) or getattr(getattr(self.g,'app',None),'path',None)
+        if not path:
+            return 0
+        try:
+            nsstr = self.string(str(path))
+            nsurl_cls = self.names.get('NSURL')
+            if nsurl_cls:
+                u = self.create(nsurl_cls, immortal=True)
+                self._stub_bundle_nsurl = u
+                return u
+        except Exception:
+            pass
+        return 0
 
     def o__objc_getClass(self, p, *_):
         if self.swift.opaque.absent(p):
