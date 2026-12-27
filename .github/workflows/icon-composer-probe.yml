@@ -1,0 +1,118 @@
+name: Icon Composer probe (observation only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install probe dependencies
+        run: pacman -Syu --noconfirm --needed clang lld cmake capstone sqlite libglvnd libx11 vulkan-headers vulkan-icd-loader python 7zip cairo pango tk mesa fontconfig ttf-dejavu vulkan-swrast xorg-server-xvfb imagemagick xorg-xauth xorg-xprop xorg-xwininfo xdotool openbox github-cli
+      - name: Fetch Icon Composer media
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/linosx-ic-input
+          gh release download yunx-baseline-input-0.10.0 --repo "$GH_REPOSITORY" \
+            --pattern Icon_Composer_27.3.dmg --dir /tmp/linosx-ic-input
+          cd /tmp/linosx-ic-input
+          sha256sum Icon_Composer_27.3.dmg
+      - name: Build, stage and probe as unprivileged user
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/probe-logs" /tmp/linosx-ic-src /tmp/linosx-ic-build /tmp/linosx-ic-install /tmp/linosx-ic-run /tmp/linosx-ic-app
+          cp -a "$GITHUB_WORKSPACE/." /tmp/linosx-ic-src/
+          useradd -m linosxtest
+          chown -R linosxtest:linosxtest /tmp/linosx-ic-src /tmp/linosx-ic-build /tmp/linosx-ic-install /tmp/linosx-ic-run /tmp/linosx-ic-app /tmp/linosx-ic-input "$GITHUB_WORKSPACE/probe-logs"
+          export CC=clang CXX=clang++
+          export LOGDIR="$GITHUB_WORKSPACE/probe-logs"
+          runuser -u linosxtest --preserve-environment -- bash -c '
+            set -uo pipefail
+            { cat /etc/arch-release; uname -a; id; pacman -Q; "$CC" --version; "$CXX" --version; } > "$LOGDIR/environment.txt" 2>&1
+            cd /tmp/linosx-ic-src
+            cmake -S . -B /tmp/linosx-ic-build -DCMAKE_BUILD_TYPE=Release -DLINOSX_VULKAN=ON -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" > "$LOGDIR/build.txt" 2>&1 || exit 1
+            cmake --build /tmp/linosx-ic-build --parallel 2 >> "$LOGDIR/build.txt" 2>&1 || exit 1
+            cmake --install /tmp/linosx-ic-build --prefix /tmp/linosx-ic-install >> "$LOGDIR/build.txt" 2>&1 || exit 1
+
+            cd /tmp/linosx-ic-app
+            7z x -y /tmp/linosx-ic-input/Icon_Composer_27.3.dmg > "$LOGDIR/stage.txt" 2>&1 || exit 1
+            APP="/tmp/linosx-ic-app/Icon Composer/Icon Composer.app"
+            if [ ! -d "$APP" ]; then
+              APP=$(find /tmp/linosx-ic-app -maxdepth 4 -name "*.app" -type d | head -1)
+            fi
+            echo "APP=$APP" >> "$LOGDIR/stage.txt"
+            find "$APP" -type f -print0 | sort -z | xargs -0 sha256sum > "$LOGDIR/staged.sha256"
+
+            export HOME=/tmp/linosx-ic-run/home XDG_RUNTIME_DIR=/tmp/linosx-ic-run/runtime LINOSX_BIN=/tmp/linosx-ic-install/bin LINOSX_GUEST_VERSION=26.4 LINOSX_OUT="$LOGDIR" DISPLAY=:95
+            mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
+            Xvfb :95 -nolisten tcp -screen 0 1024x768x24 > "$LOGDIR/xvfb.txt" 2>&1 & xv=$!
+            wm= broker=
+            trap "kill $xv $wm $broker 2>/dev/null || :" EXIT
+            for i in {1..100}; do xprop -root >/dev/null 2>&1 && break; sleep .05; done
+            openbox > "$LOGDIR/openbox.txt" 2>&1 & wm=$!
+            for i in {1..100}; do xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q "window id" && break; sleep .05; done
+            "$LINOSX_BIN/linosxd" > "$LOGDIR/broker.txt" 2>&1 & broker=$!
+
+            "$LINOSX_BIN/linosx" --info "$APP" > "$LOGDIR/info.txt" 2>&1
+            echo "info exit: $?" >> "$LOGDIR/info.txt"
+            # Probe bundled CLI tools too (may be simpler than SwiftUI app)
+            for TOOL in "$APP/Contents/Executables/ictool" "$APP/Contents/Executables/icrtool"; do
+              if [ -x "$TOOL" ]; then
+                bn=$(basename "$TOOL")
+                "$LINOSX_BIN/linosx-loader" --inspect "$TOOL" > "$LOGDIR/${bn}-inspect.txt" 2>&1 || true
+              fi
+            done
+            "$LINOSX_BIN/linosx" --report "$LOGDIR/icon-composer-launch.json" "$APP" > "$LOGDIR/launch.txt" 2>&1 & lp=$!
+            for i in {1..60}; do
+              kill -0 $lp 2>/dev/null || break
+              echo "--- sample $i at ${SECONDS}s ---" >> "$LOGDIR/windows.txt"
+              xwininfo -root -tree >> "$LOGDIR/windows.txt" 2>&1
+              import -window root "$LOGDIR/root-$i.png" 2>/dev/null || :
+              sleep 5
+            done
+            if kill -0 $lp 2>/dev/null; then
+              echo "launcher still running after ${SECONDS}s; terminating" >> "$LOGDIR/launch.txt"
+              kill -TERM $lp 2>/dev/null || :
+              sleep 2
+              kill -KILL $lp 2>/dev/null || :
+            fi
+            wait $lp; echo "launch exit: $?" >> "$LOGDIR/launch.txt"
+            cp "$XDG_RUNTIME_DIR/linosx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
+          '
+      - name: Summarize result
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          log = pathlib.Path(os.environ['GITHUB_WORKSPACE']) / 'probe-logs'
+          d = {}
+          p = log / 'icon-composer-launch.json'
+          if p.exists():
+            d = json.loads(p.read_text())
+          ms = d.get('memory_stop') or {}
+          lines = [
+            f"stopped: {d.get('stopped')}",
+            f"exit: {d.get('exit')}",
+            f"reason: {d.get('stopped')}",
+            f"pc: {ms.get('pc_location',{}).get('image')} {ms.get('pc_location',{}).get('function')} {ms.get('pc_location',{}).get('offset')}",
+          ]
+          print('\n'.join(lines))
+          (log/'phase-summary.txt').write_text('\n'.join(lines)+'\n')
+          PY
+          tail -40 "$GITHUB_WORKSPACE/probe-logs/phase-summary.txt" || true
+      - name: Upload probe logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icon-composer-probe
+          path: probe-logs
+          if-no-files-found: warn
