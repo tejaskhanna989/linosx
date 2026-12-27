@@ -248,9 +248,9 @@ class Cocoa:
             "_NSTemporaryDirectory": lambda *_: self.string("/private/tmp/"),
             "_NSSetUncaughtExceptionHandler": self.sethandler,
             "_NSGetUncaughtExceptionHandler": lambda *_: self.exception,
-            "_NSClassFromString": lambda p, *_: self.names.get(self.text(p), 0),
-            "_NSStringFromClass": lambda p, *_: self.string(self.classes[p].name),
-            "_NSSelectorFromString": lambda p, *_: self.sel(self.text(p)),
+            "_NSClassFromString": lambda p, *_: self.names.get(self.text(p), 0) if p else 0,
+            "_NSStringFromClass": lambda p, *_: self.string(self.classes[p].name) if p and p in self.classes else 0,
+            "_NSSelectorFromString": lambda p, *_: self.sel(self.text(p)) if p else 0,
         }
 
     def define(
