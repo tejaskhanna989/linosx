@@ -2,6 +2,7 @@
 is not a Swift value-witness, generics, ARC or resilient metadata runtime."""
 
 from macho import need
+from cpu import DX
 
 LIBS = (
     "/usr/lib/swift/libswiftCore.dylib",
@@ -89,6 +90,107 @@ class SwiftObjC:
                 self.opaque.protocol_type
             )
             k.functions[lib, "_swift_getObjCClassMetadata"] = self.metadata
+        # Foundation Swift bridging (Icon Composer)
+        k = o.g.abi
+        flib = "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"
+        k.functions[flib, "_$sSS10FoundationE19_bridgeToObjectiveCSo8NSStringCyF"] = self._bridge_string_to_nsstring
+        k.functions[flib, "_$sSS10FoundationE36_unconditionallyBridgeFromObjectiveCySSSo8NSStringCSgFZ"] = self._bridge_nsstring_to_string
+        k.functions[flib, "_$sSS10FoundationE34_conditionallyBridgeFromObjectiveC_6resultSbSo8NSStringC_SSSgztFZ"] = self._bridge_nsstring_to_string_cond
+        k.functions[flib, "_$sSS10FoundationE26_forceBridgeFromObjectiveC_6resultySo8NSStringC_SSSgztFZ"] = self._bridge_nsstring_to_string_force
+        k.functions[flib, "_$s10Foundation3URLV36_unconditionallyBridgeFromObjectiveCyACSo5NSURLCSgFZ"] = self._bridge_nsurl_to_url
+        k.functions[flib, "_$s10Foundation3URLV19_bridgeToObjectiveCSo5NSURLCyF"] = self._bridge_url_to_nsurl
+        k.functions[flib, "_$s10Foundation3URLV25deletingLastPathComponentACyF"] = self._url_delete_last
+        k.functions[flib, "_$s10Foundation3URLV22appendingPathComponentyACSSF"] = self._url_append_path
+
+    def _decode_swift_string(self, a, b):
+        # tagged constant/bridged pointer: high bit of b set
+        if b & (1 << 63):
+            ptr = b & ((1 << 63) - 1)
+            n = a & ((1 << 48) - 1)
+            if 0 < n <= 0x10000:
+                try:
+                    return self.o.c.rd(ptr, n).decode('utf-8', errors='ignore')
+                except Exception:
+                    return None
+        # small ASCII string: top nibble 0xE, count in bits 52-55 of b
+        if ((b >> 60) & 0xF) == 0xE:
+            raw = (a.to_bytes(8, 'little') + b.to_bytes(8, 'little'))
+            n = (b >> 48) & 0xF
+            if n <= 15:
+                return raw[:n].decode('utf-8', errors='ignore')
+        return None
+
+    def _encode_swift_small_string(self, text):
+        bs = text.encode('utf-8')
+        if len(bs) > 15:
+            return None
+        raw = bs + b'\x00' * (15 - len(bs)) + bytes([0xE0 | len(bs)])
+        a = int.from_bytes(raw[:8], 'little')
+        b = int.from_bytes(raw[8:], 'little')
+        return a, b
+
+    def _bridge_string_to_nsstring(self, a, b, *_):
+        text = self._decode_swift_string(a, b)
+        if text is None:
+            text = ""
+        return self.o.string(text)
+
+    def _bridge_nsstring_to_string(self, p, *_):
+        text = self.o.text(p) if p else ""
+        enc = self._encode_swift_small_string(text)
+        if enc is None:
+            # fallback: empty string
+            enc = (0, 0xE000000000000000)
+        self.o.c.w(DX, enc[1])
+        return enc[0]
+
+    def _bridge_nsstring_to_string_cond(self, p, out, *_):
+        # (NSString?, inout String) -> Bool
+        if not p:
+            return 0
+        text = self.o.text(p)
+        enc = self._encode_swift_small_string(text)
+        if enc is None:
+            enc = (0, 0xE000000000000000)
+        try:
+            self.o.c.pq(out, enc[0])
+            self.o.c.pq(out + 8, enc[1])
+        except Exception:
+            pass
+        return 1
+
+    def _bridge_nsstring_to_string_force(self, p, out, *_):
+        text = self.o.text(p) if p else ""
+        enc = self._encode_swift_small_string(text)
+        if enc is None:
+            enc = (0, 0xE000000000000000)
+        try:
+            self.o.c.pq(out, enc[0])
+            self.o.c.pq(out + 8, enc[1])
+        except Exception:
+            return
+        return
+
+    def _bridge_nsurl_to_url(self, a, b=None, *rest):
+        # Best-effort: return a fake URL (two-register Swift value) as zeros.
+        # Actual URL bridging needs Foundation; keep safe.
+        self.o.c.w(DX, 0)
+        return 0
+
+    def _bridge_url_to_nsurl(self, a, b, *_):
+        # Return nil NSURL
+        return 0
+
+    def _url_delete_last(self, a, b, *_):
+        # Return the same value (no-op)
+        self.o.c.w(DX, b)
+        return a
+
+    def _url_append_path(self, a, b, c, d, *_):
+        # (self URL as a,b), (component as c,d) -> URL
+        # no-op return self
+        self.o.c.w(DX, b)
+        return a
 
     def slow_alloc(self, n, mask, *_):
         need(
