@@ -138,17 +138,19 @@ class Deferred:
             meta = getattr(self, '_swift_meta_page', None)
             if meta is not None:
                 return meta
-            # One RX page: filled with pointers to a ret0 stub within itself.
-            # Any load returns a pointer to ret0 (callable). Any call to ret0
-            # returns 0. This survives Swift metadata/VWT pointer chasing.
+            # Zero-filled metadata + VWT pages. Sizes/alignments read as 0
+            # (safe for chkstk/alloc). Function pointers read as 0 (null-call
+            # recovery in CPU returns 0). metadata[-8] -> vwt page.
             page = 0x37000010000
-            stub = page + 0x100
+            vwt = 0x37000011000
             try:
                 if page not in c.u.maps:
-                    c.map(page, 4096, 5)
-                pval = stub.to_bytes(8, 'little')
-                c.u.mem_write(page, pval * 512)
-                c.u.mem_write(stub, b"\x31\xc0\xc3")  # xor eax,eax; ret
+                    c.map(page, 4096, 3)
+                if vwt not in c.u.maps:
+                    c.map(vwt, 4096, 3)
+                meta_ptr = page + 0x800
+                vwt_ptr = vwt + 0x800
+                c.u.mem_write(meta_ptr - 8, vwt_ptr.to_bytes(8, 'little'))
             except Exception:
                 pass
             self._swift_meta_page = page
