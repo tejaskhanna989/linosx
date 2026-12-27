@@ -127,14 +127,56 @@ class Deferred:
             self.used[base]["result"] = "no untyped fallback for this contract"
             return False
         c.map(base, 4096, 5)
+        # Swift metadata/value-witness accessors return 0 on scalar fallback,
+        # which crashes on the common `mov reg,[rax-8]` pattern. Return a
+        # pointer to a self-referential readable page so pointer chasing stays
+        # within mapped zero-safe memory (best-effort; not full Swift metadata).
+        _swift_meta = (
+            sym.startswith("_$s") and sym.endswith(("Ma", "ML", "Mp", "MR", "Md"))
+        ) or sym in ("_swift_getOpaqueTypeMetadata2", "_swift_getOpaqueTypeConformance2")
+        def _ensure_swift_meta():
+            meta = getattr(self, '_swift_meta_page', None)
+            if meta is not None:
+                return meta
+            data = 0x37000010000
+            code = 0x37000011000
+            try:
+                if data not in c.u.maps:
+                    c.map(data, 4096, 3)
+                if code not in c.u.maps:
+                    c.map(code, 4096, 5)
+                # code page: ret0 stub at +0x100, and a "metadata-kind=0" area
+                stub = b"\x31\xc0\xc3"  # xor eax,eax; ret
+                c.u.mem_write(code + 0x100, stub)
+                # data page: filled with pointers to code stub (safe as fn ptr / readable data)
+                pval = (code + 0x100).to_bytes(8, 'little')
+                c.u.mem_write(data, pval * 512)
+                # make returned metadata pointer be data+0x800; its -8 is data+0x7f8 (readable)
+                # and [*(data+0x800 + off)] reads give code+0x100 which is callable ret0.
+            except Exception:
+                pass
+            self._swift_meta_page = data
+            self._swift_meta_code = code
+            return data
         if abi is None:
-            c.u.mem_write(base, b"\xb8\0\0\0\0\xc3" + b"\xcc" * 4090)
+            if _swift_meta:
+                meta = _ensure_swift_meta()
+                ret = meta + 0x800
+                c.u.mem_write(base, b"\x48\xb8" + ret.to_bytes(8,'little') + b"\xc3" + b"\xcc" * (4096-11))
+                self.used[base]["result"] = "swift-metadata-fake-ptr"
+            else:
+                c.u.mem_write(base, b"\xb8\0\0\0\0\xc3" + b"\xcc" * 4090)
+                self.used[base]["result"] = "RAX=0"
         else:
-            # Same scalar-zero ABI, but observe every use, not just the first
-            # page fault: a repeated missing query can precede a failed store.
             name = "deferred " + lib + "!" + sym
             c.calls[base] = name
-            abi.binds[name] = lambda *_: 0
+            if _swift_meta:
+                meta = _ensure_swift_meta()
+                retv = meta + 0x800
+                abi.binds[name] = lambda *_, _r=retv: _r
+                self.used[base]["result"] = "swift-metadata-fake-ptr"
+            else:
+                abi.binds[name] = lambda *_: 0
+                self.used[base]["result"] = "RAX=0"
             c.u.mem_write(base, b"\xcc" * 4096)
-        self.used[base]["result"] = "RAX=0"
         return True
