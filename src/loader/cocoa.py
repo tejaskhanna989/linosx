@@ -730,7 +730,7 @@ class Cocoa:
             p in self.obj
             and "value" in self.obj[p]
             and isinstance(self.obj[p]["value"], str),
-            "Expected NSString",
+            f"Expected NSString got {hex(p)}",
         )
         return self.obj[p]["value"]
 

@@ -189,7 +189,7 @@ class Objects:
                 if flags & 16
                 else c.rd(a, n).decode("utf8")
             )
-        demand(self.isa(p, "NSString"), "Expected NSString")
+        demand(self.isa(p, "NSString"), f"Expected NSString got {hex(p)} isa={hex(self.c.q(p)) if p else 0}")
         return self.obj[p].get("value", "")
 
     def sel(self, n):
