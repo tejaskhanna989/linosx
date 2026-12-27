@@ -138,26 +138,21 @@ class Deferred:
             meta = getattr(self, '_swift_meta_page', None)
             if meta is not None:
                 return meta
-            data = 0x37000010000
-            code = 0x37000011000
+            # One RX page: filled with pointers to a ret0 stub within itself.
+            # Any load returns a pointer to ret0 (callable). Any call to ret0
+            # returns 0. This survives Swift metadata/VWT pointer chasing.
+            page = 0x37000010000
+            stub = page + 0x100
             try:
-                if data not in c.u.maps:
-                    c.map(data, 4096, 3)
-                if code not in c.u.maps:
-                    c.map(code, 4096, 5)
-                # code page: ret0 stub at +0x100, and a "metadata-kind=0" area
-                stub = b"\x31\xc0\xc3"  # xor eax,eax; ret
-                c.u.mem_write(code + 0x100, stub)
-                # data page: filled with pointers to code stub (safe as fn ptr / readable data)
-                pval = (code + 0x100).to_bytes(8, 'little')
-                c.u.mem_write(data, pval * 512)
-                # make returned metadata pointer be data+0x800; its -8 is data+0x7f8 (readable)
-                # and [*(data+0x800 + off)] reads give code+0x100 which is callable ret0.
+                if page not in c.u.maps:
+                    c.map(page, 4096, 5)
+                pval = stub.to_bytes(8, 'little')
+                c.u.mem_write(page, pval * 512)
+                c.u.mem_write(stub, b"\x31\xc0\xc3")  # xor eax,eax; ret
             except Exception:
                 pass
-            self._swift_meta_page = data
-            self._swift_meta_code = code
-            return data
+            self._swift_meta_page = page
+            return page
         if abi is None:
             if _swift_meta:
                 meta = _ensure_swift_meta()
