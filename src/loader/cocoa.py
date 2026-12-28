@@ -353,12 +353,26 @@ class Cocoa:
         return self.foundation.constant(lib, n)
 
     def sel(self, s, hint=0):
-        need(
+        ok = (
             isinstance(s, str)
             and 0 < len(s.encode()) <= 2048
-            and len(self.selectors) < 40000,
-            "Invalid selector",
+            and len(self.selectors) < 40000
         )
+        if not ok:
+            info = None
+            try:
+                info = {
+                    'name': s if isinstance(s, str) else repr(s)[:80],
+                    'hint': hex(hint) if isinstance(hint, int) else repr(hint),
+                    'type': type(s).__name__,
+                    'len': len(s.encode()) if isinstance(s, str) else None,
+                }
+                self._last_invalid_selector = info
+                import os as _os
+                _os.write(2, ("LINOSX-DBG invalid_selector " + repr(info) + "\n").encode())
+            except Exception:
+                pass
+            need(False, "Invalid selector")
         if s not in self.selectors:
             self.selectors[s] = hint or self.c.txt(s)
         return self.selectors[s]
@@ -825,9 +839,26 @@ class Cocoa:
             # sample an already mapped, bounded C string for diagnostics.
             self.g.trace.nil_selector(sel)
             return nil()
-        s = c.string(sel, 2048)
+        try:
+            s = c.string(sel, 2048)
+        except Exception as e:
+            try:
+                self._last_invalid_selector = {
+                    'read_error': str(e)[:120],
+                    'sel_ptr': hex(sel) if isinstance(sel, int) else repr(sel),
+                }
+            except Exception:
+                pass
+            raise
         self.g.trace.selector(s)
-        sel = self.sel(s, sel)
+        try:
+            sel = self.sel(s, sel)
+        except Exception:
+            try:
+                self._last_invalid_selector = dict(getattr(self, '_last_invalid_selector', {}) or {}, sel_ptr=hex(sel) if isinstance(sel,int) else repr(sel), name=s[:80])
+            except Exception:
+                pass
+            raise
         c.w(DX if stret else SI, sel)
         # Minimal NSBundle shim: only loadAndReturnError: (Icon Composer blocker).
         # Evidence (Icon Composer 27.3): Foundation loads a bundle then main exe
