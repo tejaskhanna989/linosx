@@ -361,11 +361,18 @@ class Cocoa:
         if not ok:
             info = None
             try:
+                slot = 0x100005678
+                slot_val = None
+                try:
+                    slot_val = hex(self.c.q(slot))
+                except Exception as _e:
+                    slot_val = 'err:' + str(_e)[:40]
                 info = {
                     'name': s if isinstance(s, str) else repr(s)[:80],
                     'hint': hex(hint) if isinstance(hint, int) else repr(hint),
                     'type': type(s).__name__,
                     'len': len(s.encode()) if isinstance(s, str) else None,
+                    'slot_0x100005678': slot_val,
                 }
                 self._last_invalid_selector = info
                 import os as _os
