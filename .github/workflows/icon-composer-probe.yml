@@ -104,6 +104,8 @@ jobs:
               fi
             done
             "$LINOSX_BIN/linosx" --report "$LOGDIR/icon-composer-launch.json" "$APP" > "$LOGDIR/launch.txt" 2>&1 & lp=$!
+
+            cp /tmp/linosx-selref-debug.txt "$LOGDIR/selref-debug.txt" 2>/dev/null || true
             for i in {1..60}; do
               kill -0 $lp 2>/dev/null || break
               echo "--- sample $i at ${SECONDS}s ---" >> "$LOGDIR/windows.txt"
@@ -119,6 +121,7 @@ jobs:
             fi
             wait $lp; echo "launch exit: $?" >> "$LOGDIR/launch.txt"
             cp "$XDG_RUNTIME_DIR/linosx/missing_symbols.log" "$LOGDIR/missing_symbols.log" 2>/dev/null || :
+            cp /tmp/linosx-selref-debug.txt "$LOGDIR/selref-debug.txt" 2>/dev/null || :
           '
       - name: Summarize result
         if: always()
