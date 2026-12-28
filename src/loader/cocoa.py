@@ -590,7 +590,22 @@ class Cocoa:
                 ps = self.ptrlist(m, s)
                 for j, q in enumerate(ps):
                     if q:
+                        try:
+                            name = c.string(q, 2048)
+                        except Exception as e:
+                            name = None
+                            if 'Icon Composer' in m.path:
+                                import os as _os
+                                _os.write(2, ("LINOSX-DBG selref-bad module=%r idx=%d slot=%s raw=%s err=%s\n" % (m.path, j, hex(a+j*8), hex(q), e)).encode())
+                            continue
+                        if 'Icon Composer' in m.path and j < 12:
+                            import os as _os
+                            _os.write(2, ("LINOSX-DBG selref module=%r idx=%d slot=%s raw=%s name=%r\n" % (m.path, j, hex(a+j*8), hex(q), name)).encode())
                         c.pq(a + j * 8, self.sel(c.string(q, 2048), q))
+                    else:
+                        if 'Icon Composer' in m.path:
+                            import os as _os
+                            _os.write(2, ("LINOSX-DBG selref-zero module=%r idx=%d slot=%s\n" % (m.path, j, hex(a+j*8))).encode())
             a, n, _ = m.sec.get("__cfstring", (0, 0, 0))
             need(n % 32 == 0 and n <= 2 << 20, "Invalid literal strings")
             self.cf.update(range(a, a + n, 32))
