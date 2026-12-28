@@ -318,6 +318,10 @@ class Cocoa:
     def symbol(self, lib, n, weak=False):
         if lib == OB and n in ("__objc_empty_cache", "__objc_empty_vtable"):
             return self.zcache
+        if lib == OB and n == "_objc_opt_self":
+            fn = lambda selfp, *a: selfp
+            self.g.abi.functions.setdefault((OB, n), fn)
+            return self.g.abi.symbol(OB, n)
         if n == "___CFConstantStringClassReference" and lib.split("/")[-1] in (
             "CoreFoundation",
             "Foundation",
