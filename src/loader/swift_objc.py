@@ -119,6 +119,14 @@ class SwiftObjC:
         k.functions[icflib, "_$s22IconComposerFoundation9KitLoaderV4loadyyFZ"] = lambda *args: 0
 
     def _decode_swift_string(self, a, b):
+        # small ASCII string: discriminator 0xE in top nibble, count in low nibble
+        # of the top byte. Must be checked before the generic high-bit large-string
+        # path because 0xE has the high bit set.
+        if ((b >> 60) & 0xF) == 0xE:
+            raw = (a.to_bytes(8, 'little') + b.to_bytes(8, 'little'))
+            n = raw[15] & 0xF
+            if n <= 15:
+                return raw[:n].decode('utf-8', errors='ignore')
         # tagged constant/bridged pointer: high bit of b set
         if b & (1 << 63):
             ptr = b & ((1 << 63) - 1)
@@ -153,12 +161,6 @@ class SwiftObjC:
                     return self.o.c.rd(ptr, n).decode('utf-8', errors='ignore')
                 except Exception:
                     return None
-        # small ASCII string: top nibble 0xE, count in bits 52-55 of b
-        if ((b >> 60) & 0xF) == 0xE:
-            raw = (a.to_bytes(8, 'little') + b.to_bytes(8, 'little'))
-            n = (b >> 48) & 0xF
-            if n <= 15:
-                return raw[:n].decode('utf-8', errors='ignore')
         return None
 
     def _encode_swift_small_string(self, text):

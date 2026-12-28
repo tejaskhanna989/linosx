@@ -64,6 +64,15 @@ jobs:
               exit $st_def
             fi
 
+            python3 /tmp/linosx-ic-src/tests/test_swift_small_string_decode.py > "$LOGDIR/swift-small-string-tests.txt" 2>&1
+            st_ss=$?
+            echo "swift_small_string_tests exit: $st_ss" >> "$LOGDIR/swift-small-string-tests.txt"
+            if [ $st_ss -ne 0 ]; then
+              echo "swift_small_string_tests FAILED" >&2
+              tail -40 "$LOGDIR/swift-small-string-tests.txt" >&2 || :
+              exit $st_ss
+            fi
+
             python3 /tmp/linosx-ic-src/tests/test_swift_proto.py > "$LOGDIR/swift-proto-tests.txt" 2>&1
             st=$?
             echo "swift_proto_tests exit: $st" >> "$LOGDIR/swift-proto-tests.txt"
@@ -151,7 +160,7 @@ jobs:
             m2 = re.findall(r'exit: (\d+)', txt)
             ex = m2[-1] if m2 else None
             return count, ex
-          for fname, label in [('deferred-swift-meta-tests.txt','deferred_swift_meta_tests'), ('swift-proto-tests.txt','swift_proto_tests')]:
+          for fname, label in [('deferred-swift-meta-tests.txt','deferred_swift_meta_tests'), ('swift-small-string-tests.txt','swift_small_string_tests'), ('swift-proto-tests.txt','swift_proto_tests')]:
             c, ex = tail_count(fname)
             if c is not None or ex is not None:
               lines.append(f"{label}: count={c} exit={ex}")
