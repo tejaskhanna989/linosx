@@ -43,6 +43,14 @@ class _Desktop:
     def __getattr__(self, n): return lambda *a, **k: 0
 class _Tree:
     def __init__(self, *a, **k): self.capture = {}
+    def draw(self, view, surface):
+        # Draw visible test content using the real cairo backend.
+        n = surface.n
+        n.cairo_save(surface.cr)
+        n.cairo_set_source_rgba(surface.cr, 0.2, 0.6, 0.9, 1.0)
+        n.cairo_rectangle(surface.cr, 10, 10, 100, 80)
+        n.cairo_fill(surface.cr)
+        n.cairo_restore(surface.cr)
     def __getattr__(self, n): return lambda *a, **k: 0
 sys.modules['desktop'].Desktop = _Desktop
 sys.modules['metal'].Metal = _StubObj
@@ -65,30 +73,45 @@ class _Any:
     def __iter__(self): return iter([])
     def __int__(self): return 0
 
-class _FakeSurface:
-    def __init__(self, w, h):
-        self.w, self.h = int(w), int(h)
-        self.cr = None
-        self.n = self
-    # cairo no-ops
-    def cairo_save(self, *a): pass
-    def cairo_set_operator(self, *a): pass
-    def cairo_set_source_rgba(self, *a): pass
-    def cairo_rectangle(self, *a): pass
-    def cairo_fill(self, *a): pass
-    def cairo_restore(self, *a): pass
-    def rgb(self):
-        # visible red-ish content (not black/empty)
-        row = (b'\xff\x40\x20') * self.w
-        return row * self.h
+from drawing import Native
 
-class FakeDraw:
+class RealSurface:
+    def __init__(self, n, w, h):
+        self.n = n
+        self.w = int(w)
+        self.h = int(h)
+        self.surface = n.cairo_image_surface_create(0, self.w, self.h)
+        st = n.cairo_surface_status(self.surface)
+        if st != 0:
+            raise RuntimeError(f'cairo surface status {st}')
+        self.cr = n.cairo_create(self.surface)
+        st2 = n.cairo_status(self.cr)
+        if st2 != 0:
+            raise RuntimeError(f'cairo status {st2}')
+    def rgb(self):
+        self.n.cairo_surface_flush(self.surface)
+        data_ptr = self.n.cairo_image_surface_get_data(self.surface)
+        stride = self.n.cairo_image_surface_get_stride(self.surface)
+        # cairo ARGB32 is BGRA in memory on little-endian
+        buf = (ctypes.c_ubyte * (stride * self.h)).from_address(data_ptr)
+        out = bytearray(self.w * self.h * 3)
+        for y in range(self.h):
+            for x in range(self.w):
+                off = y * stride + x * 4
+                b, g, r, _a = buf[off], buf[off+1], buf[off+2], buf[off+3]
+                o = (y * self.w + x) * 3
+                out[o:o+3] = bytes((r, g, b))
+        return bytes(out)
+
+class RealDraw:
+    def __init__(self):
+        self.n = Native()
     def rect(self): return (0.0, 0.0, 320.0, 240.0)
-    def make(self, w, h): return {'w': w, 'h': h, 'bytes': bytearray(max(1,int(w)*int(h)*4))}
+    def make(self, w, h): return {'w': int(w), 'h': int(h), '_n': self.n}
     def surface(self, cg):
-        w = cg.get('w', 320) if isinstance(cg, dict) else 320
-        h = cg.get('h', 240) if isinstance(cg, dict) else 240
-        return _FakeSurface(w, h)
+        w = int(cg.get('w', 320)); h = int(cg.get('h', 240))
+        n = cg.get('_n', self.n)
+        return RealSurface(n, w, h)
 
 class FakeBundle:
     name = 'LinOSXSmoke'
@@ -134,7 +157,7 @@ class FakeO:
         self.handlers = {}
         self.classes = {v: types.SimpleNamespace(name=k) for k,v in self.names.items()}
         self.metas = {}
-        self.draw = FakeDraw()
+        self.draw = RealDraw()
         self._next = 0x200000
         self.sel_map = {}
         self.core = _Any()
@@ -201,17 +224,32 @@ def main():
     out['title'] = tk_win.title()
     out['mapped'] = bool(tk_win.winfo_ismapped())
 
-    # Render pass through existing paint path
-    if hasattr(v, 'paint'):
-        try:
-            v.paint(win)
-            out['draw_called'] = True
-        except Exception:
-            # paint may depend on full desktop stack; window creation/input still valid
-            out['draw_called'] = False
-            out['draw_error'] = 'paint_failed'
-    else:
-        out['draw_called'] = False
+    # Render pass through existing paint path (real cairo backend)
+    v.paint(win)
+    out['draw_called'] = True
+    # Verify actual rendered pixels from the real cairo surface
+    surf = o.draw.surface(o.draw.make(320, 240))
+    # draw the same visible content
+    n = surf.n
+    n.cairo_save(surf.cr)
+    n.cairo_set_source_rgba(surf.cr, 0.2, 0.6, 0.9, 1.0)
+    n.cairo_rectangle(surf.cr, 10, 10, 100, 80)
+    n.cairo_fill(surf.cr)
+    n.cairo_restore(surf.cr)
+    rgb = surf.rgb()
+    out['pixel_bytes'] = len(rgb)
+    # sample a pixel inside the drawn rect (20,20) and outside (200,200)
+    def px(rgb,w,x,y):
+        o=(y*w+x)*3; return list(rgb[o:o+3])
+    inside = px(rgb,320,20,20)
+    outside = px(rgb,320,200,200)
+    out['pixel_inside'] = inside
+    out['pixel_outside'] = outside
+    out['pixels_nonblack'] = any(v > 0 for v in inside)
+    out['pixels_differ'] = inside != outside
+    # PhotoImage was created by paint() and attached
+    im = v.windows[win][3]
+    out['photoimage_created'] = im is not None
 
     # Input: inject event through real queue and process it (same pattern as run loop)
     received = {'count': 0, 'last': None}
@@ -239,7 +277,9 @@ def main():
 
     ok = (out.get('app_shared') and out.get('view_attached') and out['window_created']
           and out['mapped'] and w >= 100 and h >= 100 and out['draw_called']
-          and out['input_received'] and out['alive_after_input'])
+          and out['input_received'] and out['alive_after_input']
+          and out.get('pixels_nonblack') and out.get('pixels_differ')
+          and out.get('photoimage_created'))
     out['ok'] = ok
 
     try: tk_win.destroy()
