@@ -830,10 +830,20 @@ class Cocoa:
         sel = self.sel(s, sel)
         c.w(DX if stret else SI, sel)
         # Minimal NSBundle shim: only loadAndReturnError: (Icon Composer blocker).
+        # Evidence (Icon Composer 27.3): Foundation loads a bundle then main exe
+        # NSClassFromString()'s IconComposerAppLauncher from that bundle. Returning
+        # YES without registering the bundle image left the class missing and
+        # tripped Swift assertionFailure/ud2 at 0x1000015c2. Attempt to load the
+        # bundle executable so its ObjC classes are registered; keep YES return.
         if not supermode and not fpret and s == 'loadAndReturnError:':
-            if args and args[0]:
+            err = args[0] if args else 0
+            try:
+                self._load_ns_bundle(p)
+            except Exception:
+                pass
+            if err:
                 try:
-                    c.pq(args[0], 0)
+                    c.pq(err, 0)
                 except Exception:
                     pass
             return 1
@@ -995,6 +1005,86 @@ class Cocoa:
             or (not k and s.startswith("initWith"))
             or any((t.name, k, s) in self.handlers for t in self.chain(r))
         )
+
+    def _load_ns_bundle(self, p):
+        from dyld_mode import Mode
+        mode = Mode(raw=2, binding='now', scope='global', noload=False, nodelete=False, first=False)
+        o = self.obj.get(p) if p else None
+        root = o.get('bundle_root') if isinstance(o, dict) else None
+        if root:
+            info = (o.get('bundle_info') or {}) if isinstance(o, dict) else {}
+            name = info.get('CFBundleExecutable')
+            if not name:
+                leaf = root.rstrip('/').split('/')[-1]
+                for suf in ('.framework', '.app', '.bundle'):
+                    if leaf.endswith(suf):
+                        leaf = leaf[:-len(suf)]
+                        break
+                name = leaf
+            candidates = []
+            if root.endswith('.framework'):
+                candidates.append(root + '/Versions/A/' + name)
+                candidates.append(root + '/' + name)
+            elif root.endswith('.app'):
+                candidates.append(root + '/Contents/MacOS/' + name)
+            else:
+                candidates.append(root + '/' + name)
+                candidates.append(root + '/Contents/MacOS/' + name)
+            for path in candidates:
+                try:
+                    rel = self.g.files.local(path)
+                except Exception:
+                    continue
+                if rel in self.g.mods:
+                    return True
+                try:
+                    self.g.files.member(rel)
+                except Exception:
+                    continue
+                try:
+                    self.g.dynamic(path, mode)
+                    return True
+                except Exception:
+                    continue
+            return False
+        # Evidence (Icon Composer 27.3): NSBundle initWithURL: fallback did not
+        # record bundle_root, but loadAndReturnError: must still make the
+        # framework's classes visible (IconComposerAppLauncher in
+        # IconComposerKit.framework). Load only unloaded frameworks inside the
+        # app bundle's Contents/Frameworks as a bounded fallback.
+        app = getattr(getattr(self.g, 'app', None), 'path', None) or getattr(self.g, 'bundle_path', None)
+        if not app:
+            return False
+        frameworks = str(app).rstrip('/') + '/Contents/Frameworks'
+        loaded_any = False
+        try:
+            entries = self.g.b.list(frameworks)
+        except Exception:
+            entries = []
+        for ent in sorted(entries):
+            name = ent if isinstance(ent, str) else getattr(ent, 'name', str(ent))
+            if not name.endswith('.framework'):
+                continue
+            base = name[:-len('.framework')]
+            for path in (frameworks + '/' + name + '/Versions/A/' + base,
+                         frameworks + '/' + name + '/' + base):
+                try:
+                    rel = self.g.files.local(path)
+                except Exception:
+                    continue
+                if rel in self.g.mods:
+                    break
+                try:
+                    self.g.files.member(rel)
+                except Exception:
+                    continue
+                try:
+                    self.g.dynamic(path, mode)
+                    loaded_any = True
+                except Exception:
+                    pass
+                break
+        return loaded_any
 
     def o__objc_msgSend(self, p, s, *args):
         return self.msg(p, s, args)
