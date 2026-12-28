@@ -232,6 +232,13 @@ class SwiftObjC:
         res = self.o.g.abi._invoke(fn, *args)
         return fn, res
 
+    def lookup_verified_swift_conformance(self, data, *, type_name, protocol_symbol, image_name=None):
+        # Read-only metadata lookup. Does not install witness tables or invoke methods.
+        from swift_proto import lookup_verified_conformance
+        return lookup_verified_conformance(
+            data, type_name=type_name, protocol_symbol=protocol_symbol, image_name=image_name)
+
+
     def slow_alloc(self, n, mask, *_):
         need(
             mask in (0, 1, 3, 7, 15, (1 << 64) - 1) and n <= 1 << 20,

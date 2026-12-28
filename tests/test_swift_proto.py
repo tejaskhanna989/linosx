@@ -151,7 +151,7 @@ def test_synthetic_indirect_type_reference():
     struct.pack_into('<i', data, desc + 0, 16)  # proto rel
     struct.pack_into('<i', data, desc + 4, (128 - (desc + 4)) | 1)  # type indirect
     struct.pack_into('<i', data, desc + 8, 0)  # no wt
-    struct.pack_into('<I', data, desc + 12, TYPE_REF_KIND_INDIRECT)  # flags kind=1
+    struct.pack_into('<I', data, desc + 12, TYPE_REF_KIND_INDIRECT << 3)  # flags kind=1 (indirect)
     # pointer slot at 128
     struct.pack_into('<Q', data, 128, 0x100001234)
     sec = bytearray(4)
@@ -272,6 +272,376 @@ def test_registry_lookup():
     # lookup with no match
     assert reg.lookup(type_name='NoSuchType___') == []
 
+def test_real_iconcomposerapp_conformance_identity():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    data = ICON_KIT.read_bytes()
+    sects, ndata = find_sections(data)
+    segs = segments_from_macho(data)
+    sfoff, ssize, _ = sects['__swift5_proto']
+    descs = parse_protocol_conformances(ndata, sfoff, ssize)
+    matches = [d for d in descs if d.type_name == 'IconComposerApp']
+    assert len(matches) == 1
+    d = matches[0]
+    assert d.desc_off == 0x1b9bf8
+    assert d.type_target == 0x1bec5c
+    assert d.type_indirect is False
+    assert d.protocol_indirect is True
+    assert d.protocol_target == 0x228538
+    assert d.witness_table_off is None
+    assert d.witness_table_raw == 0
+    assert d.flags == 0x30000
+    fd = d.flags_decoded
+    assert fd['type_reference_kind'] == 0
+    assert fd['is_retroactive'] is False
+    assert fd['has_resilient_witnesses'] is True
+    assert fd['has_generic_witness_table'] is True
+    # type descriptor identity
+    tr = decode_type_reference(ndata, d.desc_off, segs)
+    assert tr['name'] == 'IconComposerApp'
+    assert tr['kind'] == 0
+    # protocol is external indirect (SwiftUI.App) - unresolved in static file
+    pr = decode_protocol_reference(ndata, d.desc_off, segs)
+    assert pr['indirect'] is True
+    assert pr['resolved_fileoff'] is None
+    assert pr['vmaddr'] is not None
+
+
+def test_real_iconcomposerapp_conformance_trailing_objects():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    data = ICON_KIT.read_bytes()
+    sects, ndata = find_sections(data)
+    segs = segments_from_macho(data)
+    sfoff, ssize, _ = sects['__swift5_proto']
+    descs = parse_protocol_conformances(ndata, sfoff, ssize)
+    matches = [d for d in descs if d.type_name == 'IconComposerApp']
+    assert len(matches) == 1
+    d = matches[0]
+    # trailing objects (ABI-proven layout)
+    assert d.resilient_witnesses_header == {'off': 0x1b9c08, 'num_witnesses': 4}
+    assert len(d.resilient_witnesses) == 4
+    gwt = d.generic_witness_table
+    assert gwt['off'] == 0x1b9c2c
+    assert gwt['witness_table_size_in_words'] == 0
+    assert gwt['private_size_in_words_and_requires_instantiation'] == 1
+    assert gwt['private_size_in_words'] == 0
+    assert gwt['requires_instantiation'] is True
+    assert gwt['instantiator_rel'] == 0
+    assert gwt['instantiator_target'] is None
+    assert gwt['private_data_rel'] == 579548
+    assert gwt['private_data_target'] == 0x1b9c34 + 579548
+
+    # chained fixup / symbol resolution
+    from swift_proto import parse_chained_fixups, resolve_bind_symbol, resolve_resilient_witness_requirements
+    fixups = parse_chained_fixups(ndata)
+    assert fixups is not None
+    assert fixups['imports_format'] == 1
+    assert fixups['imports_count'] > 1000
+
+    proto = resolve_bind_symbol(ndata, d.protocol_target, fixups=fixups)
+    assert proto['bind'] == 1
+    assert proto['ordinal'] == 1806
+    assert proto['symbol'] == '_$s7SwiftUI3AppMp'
+
+    rws = resolve_resilient_witness_requirements(ndata, d, fixups=fixups)
+    assert len(rws) == 4
+    by_sym = {r['requirement_symbol']: r for r in rws}
+    assert by_sym['_$s7SwiftUI3AppP4BodyAC_AA5SceneTn']['impl_target'] == 0x1f56b1
+    assert by_sym['_$s4Body7SwiftUI3AppPTl']['impl_target'] == 0x1f56b9
+    assert by_sym['_$s7SwiftUI3AppP4body4BodyQzvgTq']['impl_target'] == 0x1a1360
+    assert by_sym['_$s7SwiftUI3AppPxycfCTq']['impl_target'] == 0x1a1370
+
+    # concrete body witness resolves to 0x1a1360 and branches to 0x1a0820
+    body_impl = by_sym['_$s7SwiftUI3AppP4body4BodyQzvgTq']['impl_target']
+    assert body_impl == 0x1a1360
+    # bytes: 55 48 89 e5 5d e9 b6 f4 ff ff  (jmp rel32 to 0x1a0820)
+    b = ndata[body_impl:body_impl+10]
+    assert b[:5] == bytes.fromhex('55 48 89 e5 5d')
+    assert b[5] == 0xE9
+    rel = struct.unpack_from('<i', b, 6)[0]
+    dest = (body_impl + 10) + rel
+    assert dest == 0x1a0820
+
+
+def test_runtime_lookup_verified_conformance_success():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    from swift_proto import lookup_verified_conformance
+    data = ICON_KIT.read_bytes()
+    r = lookup_verified_conformance(
+        data,
+        type_name='IconComposerApp',
+        protocol_symbol='_$s7SwiftUI3AppMp',
+        image_name='IconComposerKit',
+    )
+    assert r['ok'] is True
+    assert r['type_name'] == 'IconComposerApp'
+    assert r['protocol_symbol'] == '_$s7SwiftUI3AppMp'
+    assert r['descriptor_fileoff'] == 0x1b9bf8
+    assert r['descriptor_vmaddr'] == 0x1b9bf8
+    assert r['type_descriptor_fileoff'] == 0x1bec5c
+    w = r['witnesses']
+    assert set(w.keys()) == {
+        '_$s7SwiftUI3AppP4BodyAC_AA5SceneTn',
+        '_$s4Body7SwiftUI3AppPTl',
+        '_$s7SwiftUI3AppP4body4BodyQzvgTq',
+        '_$s7SwiftUI3AppPxycfCTq',
+    }
+    body = w['_$s7SwiftUI3AppP4body4BodyQzvgTq']
+    assert body['impl_fileoff'] == 0x1a1360
+    assert body['impl_vmaddr'] == 0x1a1360
+    assert body['requirement_symbol'] == '_$s7SwiftUI3AppP4body4BodyQzvgTq'
+
+
+def test_runtime_lookup_verified_conformance_wrong_protocol():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    from swift_proto import lookup_verified_conformance
+    data = ICON_KIT.read_bytes()
+    r = lookup_verified_conformance(data, type_name='IconComposerApp', protocol_symbol='_$s7SwiftUI4ViewMp')
+    assert r['ok'] is False
+    assert r['error'] == 'not_found'
+
+
+def test_runtime_lookup_verified_conformance_wrong_type():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    from swift_proto import lookup_verified_conformance
+    data = ICON_KIT.read_bytes()
+    r = lookup_verified_conformance(data, type_name='NotARealType', protocol_symbol='_$s7SwiftUI3AppMp')
+    assert r['ok'] is False
+    assert r['error'] == 'not_found'
+
+
+def test_runtime_lookup_verified_conformance_missing_symbols():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    from swift_proto import lookup_verified_conformance
+    data = bytearray(ICON_KIT.read_bytes())
+    # corrupt chained fixups command so symbol resolution fails
+    sects, _ = find_sections(data)
+    # find and zero out LC_DYLD_CHAINED_FIXUPS command id
+    import struct as _struct
+    magic = _struct.unpack_from('<I', data, 0)[0]
+    if magic in (0xcafebabe,0xbebafeca):
+        nfat=_struct.unpack_from('>I',data,4)[0]; off=8
+        for i in range(nfat):
+            cputype,cpusub,offset,size,align=_struct.unpack_from('>IIIII',data,off)
+            if cputype==0x01000007:
+                data = bytearray(data[offset:offset+size]); break
+            off+=20
+    ncmds=_struct.unpack_from('<I',data,16)[0]; off=32
+    for _ in range(ncmds):
+        cmd,cmdsize=_struct.unpack_from('<II',data,off)
+        if cmd==0x80000034:
+            # corrupt imports_offset to make parse fail
+            _struct.pack_into('<I', data, off+8, 0xFFFFFF00)
+            _struct.pack_into('<I', data, off+12, 0)
+            break
+        off+=cmdsize
+    r = lookup_verified_conformance(bytes(data), type_name='IconComposerApp', protocol_symbol='_$s7SwiftUI3AppMp')
+    assert r['ok'] is False
+    assert r['error'] in ('not_found', 'unresolved_requirement_symbol', 'missing_input', 'no_swift5_proto')
+
+
+def test_runtime_lookup_verified_conformance_ambiguous():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    from swift_proto import lookup_verified_conformance
+    data = bytearray(ICON_KIT.read_bytes())
+    # normalize to x86_64 slice
+    import struct as _struct
+    magic = _struct.unpack_from('<I', data, 0)[0]
+    if magic in (0xcafebabe,0xbebafeca):
+        nfat=_struct.unpack_from('>I',data,4)[0]; off=8
+        for i in range(nfat):
+            cputype,cpusub,offset,size,align=_struct.unpack_from('>IIIII',data,off)
+            if cputype==0x01000007:
+                data = bytearray(data[offset:offset+size]); break
+            off+=20
+    sects, _ = find_sections(data)
+    sfoff, ssize, _ = sects['__swift5_proto']
+    # duplicate the first entry that points to IconComposerApp by finding its offset
+    # find which entry resolves to IconComposerApp
+    found_idx = None
+    for i in range(ssize//4):
+        entry_off = sfoff + i*4
+        rel = _struct.unpack_from('<i', data, entry_off)[0]
+        desc_off = entry_off + rel
+        # read type name quickly
+        type_rel = _struct.unpack_from('<i', data, desc_off+4)[0]
+        type_target = desc_off+4 + type_rel
+        name_rel = _struct.unpack_from('<i', data, type_target+8)[0]
+        name_off = type_target+8 + name_rel
+        name = data[name_off:data.find(b'\x00', name_off)].decode('utf-8','ignore')
+        if name == 'IconComposerApp':
+            found_idx = i
+            break
+    assert found_idx is not None
+    # duplicate by appending another entry pointing to same descriptor (if space) or overwriting next slot
+    # safer: overwrite a different slot to point to same desc
+    # find a slot we can overwrite (not the same one)
+    for j in range(ssize//4):
+        if j == found_idx:
+            continue
+        entry_off = sfoff + j*4
+        # make it point to same descriptor as found_idx
+        target_desc_rel_needed = None
+        # compute rel from j entry to same desc
+        src_entry = sfoff + found_idx*4
+        src_rel = _struct.unpack_from('<i', data, src_entry)[0]
+        desc_off = src_entry + src_rel
+        new_rel = desc_off - (sfoff + j*4)
+        # write only if within int32
+        if -2**31 <= new_rel < 2**31:
+            _struct.pack_into('<i', data, sfoff + j*4, new_rel)
+            break
+    r = lookup_verified_conformance(bytes(data), type_name='IconComposerApp', protocol_symbol='_$s7SwiftUI3AppMp')
+    assert r['ok'] is False
+    assert r['error'] in ('ambiguous', 'not_found', 'unresolved_requirement_symbol')
+
+
+def test_generic_witness_table_instantiation_synthetic():
+    from swift_proto import (
+        build_generic_witness_table, compute_witness_table_size_bytes,
+        witness_table_requires_instantiation, WITNESS_TABLE_FIRST_REQUIREMENT_OFFSET,
+    )
+    gwt = {
+        'witness_table_size_in_words': 0,
+        'private_size_in_words_and_requires_instantiation': 0b01,  # requiresInstantiation=1, privateSize=0
+        'private_size_in_words': 0,
+        'requires_instantiation': True,
+        'instantiator_rel': 0,
+        'instantiator_target': None,
+        'private_data_rel': 123,
+        'private_data_target': 999,
+    }
+    assert witness_table_requires_instantiation(gwt) is True
+    assert compute_witness_table_size_bytes(0, 4) == (0 + 1 + 4) * 8
+
+    # synthetic protocol requirements (addresses stand in for requirement descriptors)
+    reqs = [
+        {'address': 0x100}, # Body associated type
+        {'address': 0x200}, # Body:Scene assoc conformance
+        {'address': 0x300}, # body getter
+        {'address': 0x400}, # init
+    ]
+    rws = [
+        {'requirement_address': 0x100, 'impl': 0x1f56b1},
+        {'requirement_address': 0x200, 'impl': 0x1f56b9},
+        {'requirement_address': 0x300, 'impl': 0x1a1360},
+        {'requirement_address': 0x400, 'impl': 0x1a1370},
+    ]
+    r = build_generic_witness_table(
+        conformance_desc_ptr=0x1b9bf8,
+        generic_witness_table=gwt,
+        protocol_requirements=reqs,
+        resilient_witnesses=rws,
+        pattern_words=None,
+        conditional_args=[],
+    )
+    assert r['ok'] is True
+    assert r['private_size_in_words'] == 0
+    assert r['num_pattern_words'] == 0
+    assert r['num_requirements'] == 4
+    assert r['instantiator_present'] is False
+    # base+0 = conformance descriptor
+    assert r['table_words'][0] == 0x1b9bf8
+    # slots 1..4 = requirements in order
+    assert r['table_words'][1] == 0x1f56b1
+    assert r['table_words'][2] == 0x1f56b9
+    assert r['table_words'][3] == 0x1a1360
+    assert r['table_words'][4] == 0x1a1370
+
+
+def test_generic_witness_table_missing_requirement_rejected():
+    from swift_proto import build_generic_witness_table
+    gwt = {'witness_table_size_in_words': 0, 'private_size_in_words_and_requires_instantiation': 1,
+           'private_size_in_words': 0, 'requires_instantiation': True}
+    reqs = [{'address': 0x100}]
+    rws = [{'requirement_address': 0x999, 'impl': 0x1}]
+    r = build_generic_witness_table(conformance_desc_ptr=1, generic_witness_table=gwt,
+                                    protocol_requirements=reqs, resilient_witnesses=rws)
+    assert r['ok'] is False
+    assert r['error'] == 'requirement_not_in_protocol'
+
+
+def test_generic_witness_table_unresolved_requirement_rejected():
+    from swift_proto import build_generic_witness_table
+    gwt = {'witness_table_size_in_words': 0, 'private_size_in_words_and_requires_instantiation': 1,
+           'private_size_in_words': 0, 'requires_instantiation': True}
+    reqs = [{'address': 0x100}]
+    rws = [{'requirement_address': None, 'impl': 0x1}]
+    r = build_generic_witness_table(conformance_desc_ptr=1, generic_witness_table=gwt,
+                                    protocol_requirements=reqs, resilient_witnesses=rws)
+    assert r['ok'] is False
+    assert r['error'] == 'unresolved_requirement_address'
+
+
+def test_generic_witness_table_malformed_pattern_rejected():
+    from swift_proto import build_generic_witness_table
+    gwt = {'witness_table_size_in_words': 2, 'private_size_in_words_and_requires_instantiation': 1,
+           'private_size_in_words': 0, 'requires_instantiation': True}
+    r = build_generic_witness_table(conformance_desc_ptr=1, generic_witness_table=gwt,
+                                    protocol_requirements=[], resilient_witnesses=[], pattern_words=None)
+    assert r['ok'] is False
+    assert r['error'] == 'missing_pattern'
+
+
+def test_real_iconcomposerapp_gwt_instantiation_inputs():
+    if not ICON_KIT.exists():
+        if os.environ.get('REQUIRE_ICON_METADATA') == '1':
+            raise SystemExit('missing IconComposerKit: ' + str(ICON_KIT))
+        print('skip: no IconComposerKit')
+        return
+    from swift_proto import (lookup_verified_conformance, witness_table_requires_instantiation,
+                             compute_witness_table_size_bytes)
+    data = ICON_KIT.read_bytes()
+    r = lookup_verified_conformance(data, type_name='IconComposerApp', protocol_symbol='_$s7SwiftUI3AppMp', image_name='IconComposerKit')
+    assert r['ok'] is True
+    gwt = r['generic_witness_table']
+    assert witness_table_requires_instantiation(gwt) is True
+    assert gwt['witness_table_size_in_words'] == 0
+    assert gwt['private_size_in_words'] == 0
+    assert gwt['instantiator_target'] is None
+    # real witness table size cannot be computed without external SwiftUI.App protocol NumRequirements
+    # (missing evidence): we prove the known inputs only.
+    assert gwt['requires_instantiation'] is True
+    assert r['witness_table_off'] is None
+    # The four resilient witness impls are known and locally resolved.
+    w = r['witnesses']
+    assert w['_$s7SwiftUI3AppP4body4BodyQzvgTq']['impl_fileoff'] == 0x1a1360
+    assert w['_$s7SwiftUI3AppPxycfCTq']['impl_fileoff'] == 0x1a1370
+    assert w['_$s7SwiftUI3AppP4BodyAC_AA5SceneTn']['impl_fileoff'] == 0x1f56b1
+    assert w['_$s4Body7SwiftUI3AppPTl']['impl_fileoff'] == 0x1f56b9
+    # But requirement addresses are external SwiftUI protocol requirement descriptors (not local).
+    for sym, entry in w.items():
+        assert entry['requirement_symbol'] == sym
+        assert entry['requirement_vmaddr'] is not None
+
+
 def test_synthetic_dispatch_resolution():
     # Synthetic: build a witness table and verify we can "dispatch" by reading the entry.
     # Dispatch in runtime means: read WT[index] => fn ptr, then call. We validate the
@@ -326,6 +696,18 @@ if __name__ == '__main__':
         test_real_iconcomposerkit_type_reference_decode,
         test_real_all_iconcomposer_binaries_scan,
         test_registry_lookup,
+        test_real_iconcomposerapp_conformance_identity,
+        test_real_iconcomposerapp_conformance_trailing_objects,
+        test_runtime_lookup_verified_conformance_success,
+        test_runtime_lookup_verified_conformance_wrong_protocol,
+        test_runtime_lookup_verified_conformance_wrong_type,
+        test_runtime_lookup_verified_conformance_missing_symbols,
+        test_runtime_lookup_verified_conformance_ambiguous,
+        test_generic_witness_table_instantiation_synthetic,
+        test_generic_witness_table_missing_requirement_rejected,
+        test_generic_witness_table_unresolved_requirement_rejected,
+        test_generic_witness_table_malformed_pattern_rejected,
+        test_real_iconcomposerapp_gwt_instantiation_inputs,
         test_synthetic_dispatch_resolution,
     ]
     ok = 0
