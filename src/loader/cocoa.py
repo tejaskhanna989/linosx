@@ -991,6 +991,26 @@ class Cocoa:
             return self.foundation.copy_owned(p, args[0] if s == "copyWithZone:" else 0)
         if s in ("class", "self"):
             return p if k or s == "self" else r.addr
+        if s in ("performSelector:", "performSelector:withObject:", "performSelector:withObject:withObject:") and not (stret or fpret or supermode):
+            target = args[0] if args else 0
+            if not target:
+                return nil()
+            try:
+                tname = c.string(target, 2048)
+            except Exception:
+                return nil()
+            targs = list(args[1:]) if len(args) > 1 else []
+            # dispatch to the target selector on the same receiver
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG performSelector target=%r receiver=%s\n" % (tname, hex(p))).encode())
+            except Exception:
+                pass
+            self.g.trace.selector(tname)
+            tsel = self.sel(tname, target)
+            c.w(SI, tsel)
+            # re-enter msg dispatch for the target selector
+            return self.msg(p, tsel, targs, supermode=0, stret=False, fpret=False)
         if s == "new" and k:
             obj = self.create(p)
             e = self.lookup(r, "init", False)
