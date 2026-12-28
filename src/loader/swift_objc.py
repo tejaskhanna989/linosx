@@ -124,6 +124,31 @@ class SwiftObjC:
             ptr = b & ((1 << 63) - 1)
             n = a & ((1 << 48) - 1)
             if 0 < n <= 0x10000:
+                def _read(at):
+                    try:
+                        raw = self.o.c.rd(at, n)
+                    except Exception:
+                        return None
+                    try:
+                        txt = raw.decode('utf-8')
+                    except Exception:
+                        return None
+                    # Reject non-printable/control chars (garbage header reads).
+                    if any(ord(ch) < 0x20 and ch not in ('\t', '\n', '\r') for ch in txt):
+                        return None
+                    return txt
+                # Direct pointer (raw buffer) first.
+                txt = _read(ptr)
+                if txt is not None:
+                    return txt
+                # Swift constant string literal storage: 32-byte header then chars.
+                # Evidence: Icon Composer main 0x1000014a0 passes (len=23,
+                # ptr=0x1000034f0|0x8000...) for "IconComposerAppLauncher"; text
+                # is at ptr+0x20, while ptr+0x00 is the literal object header.
+                txt = _read(ptr + 0x20)
+                if txt is not None:
+                    return txt
+                # Last resort: legacy decode (best-effort)
                 try:
                     return self.o.c.rd(ptr, n).decode('utf-8', errors='ignore')
                 except Exception:
