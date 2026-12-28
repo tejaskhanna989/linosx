@@ -882,6 +882,15 @@ class Cocoa:
                 pass
             raise
         c.w(DX if stret else SI, sel)
+        _tlim = getattr(self, '_trace_msg_limit', 0)
+        _tcnt = getattr(self, '_trace_msg_count', 0)
+        if _tlim and _tcnt < _tlim:
+            self._trace_msg_count = _tcnt + 1
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG msg[%d] sel=%r recv=%s\n" % (_tcnt, s[:120], hex(p))).encode())
+            except Exception:
+                pass
         # Minimal NSBundle shim: only loadAndReturnError: (Icon Composer blocker).
         # Evidence (Icon Composer 27.3): Foundation loads a bundle then main exe
         # NSClassFromString()'s IconComposerAppLauncher from that bundle. Returning
@@ -1006,6 +1015,8 @@ class Cocoa:
                 _os.write(2, ("LINOSX-DBG performSelector target=%r receiver=%s\n" % (tname, hex(p))).encode())
             except Exception:
                 pass
+            self._trace_msg_count = getattr(self, '_trace_msg_count', 0)
+            self._trace_msg_limit = 200
             self.g.trace.selector(tname)
             tsel = self.sel(tname, target)
             c.w(SI, tsel)
