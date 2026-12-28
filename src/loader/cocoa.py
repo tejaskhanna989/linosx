@@ -971,6 +971,12 @@ class Cocoa:
             if start or not supermode
             else (None, None)
         )
+        if getattr(self, '_trace_msg_limit', 0) and s in ('launch',):
+            try:
+                import os as _os
+                _os.write(2, ("LINOSX-DBG resolve sel=%r recv=%s class=%s k=%s imp=%s f=%s\n" % (s, hex(p), getattr(r,'name',None), k, hex(imp) if isinstance(imp,int) else imp, bool(f))).encode())
+            except Exception:
+                pass
         pair = (
             self.kvo.automatic(p, s)
             if (imp or f) and not (k or stret or fpret or supermode)
