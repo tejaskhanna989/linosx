@@ -170,6 +170,16 @@ int worker(int argc, char **argv) {
       return 66;
     }
   }
+  {
+    volatile unsigned long long *slot = (volatile unsigned long long*)0x100005678ULL;
+    int dbg = ::open("/tmp/linosx-selref-debug.txt", O_WRONLY|O_CREAT|O_APPEND, 0600);
+    if (dbg >= 0) {
+      char buf[128];
+      int n = snprintf(buf, sizeof(buf), "worker pid=%d slot0x100005678=%#llx\n", (int)getpid(), (unsigned long long)*slot);
+      if (n > 0) (void)::write(dbg, buf, (size_t)n);
+      ::close(dbg);
+    }
+  }
   if (control != 3 && dup2(control, 3) < 0)
     return 67;
   if (syscall(SYS_close_range, 4U, ~0U, 0U) < 0)
