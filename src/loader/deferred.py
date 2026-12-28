@@ -133,7 +133,11 @@ class Deferred:
         # within mapped zero-safe memory (best-effort; not full Swift metadata).
         _swift_meta = (
             sym.startswith("_$s") and sym.endswith(("Ma", "ML", "Mp", "MR", "Md"))
-        ) or sym in ("_swift_getOpaqueTypeMetadata2", "_swift_getOpaqueTypeConformance2")
+        ) or sym in (
+            "_swift_getOpaqueTypeMetadata2", "_swift_getOpaqueTypeConformance2",
+            "_swift_getSingletonMetadata", "_swift_getWitnessTable",
+            "_swift_getObjCClassFromMetadata",
+        )
         def _ensure_swift_meta():
             meta = getattr(self, '_swift_meta_page', None)
             if meta is not None:
