@@ -3,9 +3,11 @@
 # Evidence (Icon Composer 27.3): "launch" bridged as Swift small string
 # (a=0x68636e75616c, b=0xe600000000000000) decoded to empty string, causing
 # NSSelectorFromString("") -> sel() Invalid selector.
-import re
+import os, re
 
-src = open('src/loader/swift_objc.py').read()
+_here = os.path.dirname(os.path.abspath(__file__))
+_src = os.path.join(_here, '..', 'src', 'loader', 'swift_objc.py')
+src = open(_src).read()
 m = re.search(r"(    def _decode_swift_string\(self, a, b\):.*?)(\n    def _encode_swift_small_string)", src, re.S)
 assert m, 'method not found'
 # Build a callable from the real source.
