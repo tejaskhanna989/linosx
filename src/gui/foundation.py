@@ -4,7 +4,7 @@ from cocoa import AK, FD
 
 import struct, plistlib, re
 from xml.parsers.expat import ExpatError
-from macho import need
+from macho import need, Unsupported
 
 AV = "/System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation"
 PRESETS = {
@@ -97,6 +97,7 @@ class Foundation:
                 "componentsSeparatedByString:": self.split,
                 "intValue": self.intval,
                 "length": lambda p, *_: len(o.text(p).encode("utf-16-le")) // 2,
+                "characterAtIndex:": lambda p, i, *_: self._char_at(p, i),
                 "UTF8String": self.utf8,
                 "isEqualToString:": lambda p, q, *_: int(
                     q != 0 and o.text(p) == o.text(q)
@@ -543,6 +544,14 @@ class Foundation:
         digits = m[2].lstrip("0") or "0"
         n = 10**11 if len(digits) > 10 else int(digits)
         return max(-(1 << 31), min((1 << 31) - 1, n * sign))
+
+    def _char_at(self, p, i):
+        units = self.o.text(p).encode('utf-16-le')
+        n = len(units) // 2
+        i = int(i)
+        if i < 0 or i >= n:
+            raise Unsupported('NSString characterAtIndex: out of range')
+        return int.from_bytes(units[i*2:i*2+2], 'little')
 
     def resource_path(self, bundle, name, ext, *_):
         from bundles import part
