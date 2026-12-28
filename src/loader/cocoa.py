@@ -1052,37 +1052,51 @@ class Cocoa:
         # framework's classes visible (IconComposerAppLauncher in
         # IconComposerKit.framework). Load only unloaded frameworks inside the
         # app bundle's Contents/Frameworks as a bounded fallback.
-        app = getattr(getattr(self.g, 'app', None), 'path', None) or getattr(self.g, 'bundle_path', None)
-        if not app:
-            return False
-        frameworks = str(app).rstrip('/') + '/Contents/Frameworks'
+        b = getattr(self.g, 'b', None)
+        host_root = getattr(b, 'path', None)
         loaded_any = False
+        names = []
+        if host_root is not None:
+            try:
+                from pathlib import Path as _P
+                fw_dir = _P(host_root) / 'Contents' / 'Frameworks'
+                if fw_dir.is_dir():
+                    names = sorted([p.name for p in fw_dir.iterdir() if p.name.endswith('.framework')])
+            except Exception:
+                names = []
+        # Build a guest path prefix that g.dynamic()/files.local() accepts.
+        guest_prefix = None
         try:
-            entries = self.g.b.list(frameworks)
+            guest_prefix = self.g.vpath().removesuffix(self.g.exepath)
         except Exception:
-            entries = []
-        for ent in sorted(entries):
-            name = ent if isinstance(ent, str) else getattr(ent, 'name', str(ent))
-            if not name.endswith('.framework'):
-                continue
+            guest_prefix = None
+        for name in names:
             base = name[:-len('.framework')]
-            for path in (frameworks + '/' + name + '/Versions/A/' + base,
-                         frameworks + '/' + name + '/' + base):
-                try:
-                    rel = self.g.files.local(path)
-                except Exception:
-                    continue
-                if rel in self.g.mods:
+            rel_candidates = [
+                'Contents/Frameworks/' + name + '/Versions/A/' + base,
+                'Contents/Frameworks/' + name + '/' + base,
+            ]
+            for rel in rel_candidates:
+                # already loaded?
+                if rel in getattr(self.g, 'mods', {}):
                     break
+                # exists in bundle?
                 try:
                     self.g.files.member(rel)
                 except Exception:
                     continue
-                try:
-                    self.g.dynamic(path, mode)
-                    loaded_any = True
-                except Exception:
-                    pass
+                # try guest-absolute then rel
+                paths = []
+                if guest_prefix:
+                    paths.append(guest_prefix + rel)
+                paths.append(rel)
+                for gpath in paths:
+                    try:
+                        self.g.dynamic(gpath, mode)
+                        loaded_any = True
+                        break
+                    except Exception:
+                        continue
                 break
         return loaded_any
 
