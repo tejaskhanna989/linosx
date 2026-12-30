@@ -206,7 +206,7 @@ class ABI:
         self.functions[(swiftcore, "_swift_getSingletonMetadata")] = self._swift_get_singleton_metadata
         self.functions[(swiftcore, "_swift_getWitnessTable")] = self._swift_get_witness_table
 
-    def _swift_get_singleton_metadata(self, request=0, descriptor=0):
+    def _swift_get_singleton_metadata(self, request=0, descriptor=0, *args):
         # ABI evidence (IconComposerKit launch 0x1a1520): (rdi=request, rsi=descriptor)
         # returns metadata pointer (rax); do not fabricate metadata.
         import os as _os
@@ -228,7 +228,7 @@ class ABI:
         # Caller must handle null; this is not a success result.
         return 0
 
-    def _swift_get_witness_table(self, conformance=0, type_metadata=0, instantiation_args=0):
+    def _swift_get_witness_table(self, conformance=0, type_metadata=0, instantiation_args=0, *args):
         # ABI evidence (IconComposerKit 0x6530): (rdi=conformance, rsi=type_metadata)
         # returns witness table pointer; do not fabricate witness tables.
         import os as _os
