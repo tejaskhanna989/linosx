@@ -200,6 +200,51 @@ class ABI:
         self.exceptions = Exceptions(self)
         self.functions[SYS, "_pthread_create"] = self.threads.create
         self.functions[SYS, "_pthread_join"] = self.threads.join
+        self._swift_singleton_cache = {}
+        self._swift_witness_cache = {}
+        swiftcore = "/usr/lib/swift/libswiftCore.dylib"
+        self.functions[(swiftcore, "_swift_getSingletonMetadata")] = self._swift_get_singleton_metadata
+        self.functions[(swiftcore, "_swift_getWitnessTable")] = self._swift_get_witness_table
+
+    def _swift_get_singleton_metadata(self, request=0, descriptor=0):
+        # ABI evidence (IconComposerKit launch 0x1a1520): (rdi=request, rsi=descriptor)
+        # returns metadata pointer (rax); do not fabricate metadata.
+        import os as _os
+        key = int(descriptor) & ((1<<64)-1)
+        if key in self._swift_singleton_cache:
+            return self._swift_singleton_cache[key]
+        info = {'request': hex(int(request) & ((1<<64)-1)), 'descriptor': hex(key)}
+        try:
+            # best-effort: read descriptor name for diagnostics
+            desc = int(descriptor) & ((1<<64)-1)
+            raw = self.c.rd(desc, 32)
+            flags = int.from_bytes(raw[0:4], 'little')
+            info['flags'] = hex(flags)
+            info['kind'] = flags & 0x1f
+        except Exception as e:
+            info['read_error'] = str(e)[:80]
+        _os.write(2, ("LINOSX-DBG swift_getSingletonMetadata unresolved " + repr(info) + "\n").encode())
+        # Unresolved: return 0 (null metadata) rather than a fabricated pointer.
+        # Caller must handle null; this is not a success result.
+        return 0
+
+    def _swift_get_witness_table(self, conformance=0, type_metadata=0, instantiation_args=0):
+        # ABI evidence (IconComposerKit 0x6530): (rdi=conformance, rsi=type_metadata)
+        # returns witness table pointer; do not fabricate witness tables.
+        import os as _os
+        key = (int(conformance) & ((1<<64)-1), int(type_metadata) & ((1<<64)-1))
+        if key in self._swift_witness_cache:
+            return self._swift_witness_cache[key]
+        info = {'conformance': hex(key[0]), 'type_metadata': hex(key[1]), 'instantiation_args': hex(int(instantiation_args) & ((1<<64)-1))}
+        try:
+            conf = key[0]
+            raw = self.c.rd(conf, 32)
+            info['conformance_raw0'] = hex(int.from_bytes(raw[0:8], 'little'))
+        except Exception as e:
+            info['read_error'] = str(e)[:80]
+        _os.write(2, ("LINOSX-DBG swift_getWitnessTable unresolved " + repr(info) + "\n").encode())
+        # Unresolved: return 0 (null witness table) rather than a fabricated pointer.
+        return 0
 
     def symbol(self, lib, n):
         if lib == SYS and n in self.leaves:
