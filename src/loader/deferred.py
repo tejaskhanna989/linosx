@@ -52,7 +52,12 @@ def permits_scalar(lib, sym):
     return not (
         (
             lib.endswith("/libswiftCore.dylib")
-            and sym in ("_swift_getObjCClassMetadata", "_swift_getInitializedObjCClass")
+            and sym in (
+                "_swift_getObjCClassMetadata",
+                "_swift_getInitializedObjCClass",
+                "_swift_getSingletonMetadata",
+                "_swift_getWitnessTable",
+            )
         )
         or "Security.framework/" in lib
         or "LocalAuthentication.framework/" in lib
@@ -135,7 +140,6 @@ class Deferred:
             sym.startswith("_$s") and sym.endswith(("Ma", "ML", "Mp", "MR", "Md"))
         ) or sym in (
             "_swift_getOpaqueTypeMetadata2", "_swift_getOpaqueTypeConformance2",
-            "_swift_getSingletonMetadata", "_swift_getWitnessTable",
             "_swift_getObjCClassFromMetadata",
         )
         def _ensure_swift_meta():
