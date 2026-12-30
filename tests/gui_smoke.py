@@ -251,16 +251,16 @@ def main():
     im = v.windows[win][3]
     out['photoimage_created'] = im is not None
 
-    # Input: inject event through real queue and process it (same pattern as run loop)
-    received = {'count': 0, 'last': None}
+    # Input: inject events through real queue and process them (same pattern as run loop)
+    received = []
     orig_send = v.send
     def tracked_send(p, sel_name, event=0):
-        received['count'] += 1
-        received['last'] = sel_name
+        received.append(sel_name)
         return orig_send(p, sel_name, event)
     v.send = tracked_send
-    # Put a mouseDown event in the real queue
+    # mouseDown + keyDown through real queue
     v.queue.append((win, 'mouseDown:', 10, 20, ''))
+    v.queue.append((win, 'keyDown:', 0, 0, 'a'))
     # Process queue like the run loop does (minimal)
     while v.queue:
         item = v.queue.popleft()
@@ -268,18 +268,22 @@ def main():
         obj = o.obj.get(w0, {}).get('responder', w0)
         ev = o.create(o.names['NSEvent'], window=w0, pos=(x, y), chars=ch, type=1)
         v.send(obj, sel, ev)
-    out['input_received'] = received['count'] > 0
-    out['input_last'] = received['last']
-    out['input_count'] = received['count']
+    out['input_received'] = len(received) > 0
+    out['input_last'] = received[-1] if received else None
+    out['input_count'] = len(received)
+    out['input_events'] = received
 
     tk_win.update()
     out['alive_after_input'] = bool(tk_win.winfo_exists())
 
+    out['mouse_received'] = 'mouseDown:' in out.get('input_events', [])
+    out['key_received'] = 'keyDown:' in out.get('input_events', [])
     ok = (out.get('app_shared') and out.get('view_attached') and out['window_created']
           and out['mapped'] and w >= 100 and h >= 100 and out['draw_called']
           and out['input_received'] and out['alive_after_input']
           and out.get('pixels_nonblack') and out.get('pixels_differ')
-          and out.get('photoimage_created'))
+          and out.get('photoimage_created')
+          and out.get('mouse_received') and out.get('key_received'))
     out['ok'] = ok
 
     try: tk_win.destroy()
